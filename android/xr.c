@@ -712,7 +712,7 @@ static void locate_touch_poses(void)
 static void reset_vr_controls(void)
 {
     xr.right_stick = (TsfpRightStickState){0};
-    xr.scope.active = 0;
+    xr.scope.requested = 0;
     atomic_store_explicit(&pending_snap, 0, memory_order_relaxed);
 }
 
@@ -1050,7 +1050,7 @@ void tsfp_xr_ghost_camera(const float game_view[16], float eyes[TSFP_XR_EYES][TS
 static int scope_view(XrView *view)
 {
     TsfpScopeGeometry geometry;
-    if (!xr.scope.active || !tsfp_stereo_scope_camera(xr.scope.target, &geometry))
+    if (!tsfp_scope_controls_open(&xr.scope) || !tsfp_stereo_scope_camera(xr.scope.target, &geometry))
         return 0;
     *view = tsfp_scope_view(xr.scope.target.id, &geometry, xr.scope.zoom, &xr.anchor);
     return 1;
@@ -1073,7 +1073,7 @@ int tsfp_xr_scope_matrices(float rows[16])
 int tsfp_xr_scope_lens(TsfpScopeGeometry *geometry, float rows[32])
 {
     XrVector3f body_offset;
-    if (!xr.world_active || !xr.scope.active ||
+    if (!xr.world_active || !tsfp_scope_controls_open(&xr.scope) ||
         !tsfp_stereo_scope_lens(xr.scope.target, geometry, &body_offset))
         return 0;
     XrPosef anchor = xr.anchor;

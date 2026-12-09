@@ -8,16 +8,21 @@ typedef struct {
     TsfpScopeTarget target;
     uint32_t previous_buttons;
     unsigned zoom;
-    int active;
+    int requested;
 } TsfpScopeControls;
+
+static inline int tsfp_scope_controls_open(const TsfpScopeControls *scope)
+{
+    return scope->requested && scope->target.optic_present;
+}
 
 static inline uint32_t tsfp_scope_controls(TsfpScopeControls *scope, TsfpScopeTarget target,
                                            uint32_t buttons, int tracked, int calibrating)
 {
     const uint32_t pressed = buttons & ~scope->previous_buttons;
     scope->previous_buttons = buttons;
-    if (!tsfp_scope_same_target(target, scope->target) || !target.optic_present || !tracked)
-        scope->active = 0;
+    if (!tsfp_scope_same_target(target, scope->target) || !tracked)
+        scope->requested = 0;
     scope->target = target;
     if (!target.model)
         return buttons;
@@ -26,11 +31,13 @@ static inline uint32_t tsfp_scope_controls(TsfpScopeControls *scope, TsfpScopeTa
      * pistol's primary mode. Otherwise a latched guest aim becomes a
      * flat scope the moment the player attaches the optic. */
     buttons &= ~RECOMP_PAD_RIGHT_THUMB;
-    if (target.optic_present && tracked && !calibrating && (pressed & RECOMP_PAD_RIGHT_THUMB)) {
-        scope->active = !scope->active;
+    if (tracked && !calibrating && (pressed & RECOMP_PAD_RIGHT_THUMB)) {
+        scope->requested = !scope->requested;
         scope->zoom = 0;
     }
-    if (!scope->active)
+    /* Keep the player's aim request on the same pistol when its optic is
+     * removed. Refitting brings the lens back without another stick click. */
+    if (!tsfp_scope_controls_open(scope))
         return buttons;
 
     const TsfpScopeProfile *profile = tsfp_scope_profile(target.id);

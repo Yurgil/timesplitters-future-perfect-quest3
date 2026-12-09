@@ -219,21 +219,23 @@ static void check_scope_controls(void)
         TsfpScopeControls controls = {0};
         const TsfpScopeProfile *profile = tsfp_scope_profile(pistols[i]);
         TsfpScopeTarget pistol = {pistols[i], 100, TSFP_AVATAR_RIGHT, tsfp_scope_optic_present(profile, 0)};
-        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !controls.active);
-        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && !controls.active);
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && !tsfp_scope_controls_open(&controls));
         pistol.optic_present = tsfp_scope_optic_present(profile, 1);
-        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && controls.active);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
         assert(tsfp_scope_controls(&controls, pistol, down, 1, 0) == 0 && controls.zoom == 2);
         assert(tsfp_scope_controls(&controls, pistol, down, 1, 0) == 0 && controls.zoom == 2);
-        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && controls.active);
+        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && tsfp_scope_controls_open(&controls));
         pistol.optic_present = tsfp_scope_optic_present(profile, 0);
-        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && !controls.active);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
         pistol.optic_present = tsfp_scope_optic_present(profile, 1);
-        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && !controls.active);
-        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && controls.active && !controls.zoom);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0);
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && tsfp_scope_controls_open(&controls) && !controls.zoom);
         /* A second pistol with the same ID must not inherit this optic. */
         ++pistol.model;
-        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !controls.active);
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
     }
 
     const uint32_t rifles[] = {TSFP_WEAPON_SNIPER_BOLT, TSFP_WEAPON_SNIPER_RIFLE, TSFP_WEAPON_FUTURE_SNIPER};
@@ -242,10 +244,10 @@ static void check_scope_controls(void)
         assert(tsfp_scope_optic_present(profile, 0) && tsfp_scope_optic_present(profile, 1));
         const TsfpScopeTarget rifle = {rifles[i], 100, TSFP_AVATAR_RIGHT, 1};
         TsfpScopeControls controls = {0};
-        assert(tsfp_scope_controls(&controls, rifle, aim, 1, 0) == 0 && controls.active);
+        assert(tsfp_scope_controls(&controls, rifle, aim, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
         assert(tsfp_scope_controls(&controls, rifle, alt, 1, 0) == 0 && controls.zoom == 1);
         assert(tsfp_scope_controls(&controls, rifle, down, 1, 0) == 0 && controls.zoom == 0);
-        assert(tsfp_scope_controls(&controls, rifle, 0, 0, 0) == 0 && !controls.active);
+        assert(tsfp_scope_controls(&controls, rifle, 0, 0, 0) == 0 && !tsfp_scope_controls_open(&controls));
     }
     assert(!tsfp_scope_optic_present(tsfp_scope_profile(TSFP_WEAPON_KRUGER), 1));
     assert(!tsfp_scope_optic_present(tsfp_scope_profile(TSFP_WEAPON_MAG_CHARGER), 1));

@@ -88,7 +88,7 @@ Android accepts in-place updates signed by the same key. Back up your profile be
 | Right stick left/right | Turn smoothly or snap by 30°, 45°, or 60° |
 | Right stick up/down | On foot: next/previous weapon, one step per flick. In supported vehicles: vertical aiming. |
 | Tracked controllers | Aim held weapons |
-| Right stick click | Toggle the tracked lens when the weapon has a supported optic fitted |
+| Right stick click | Toggle tracked scope aim. A pistol lens is only visible with its optic fitted. |
 | Right trigger | Fire the held weapon (Xbox RT) |
 | Left trigger | On foot: hold to ready a grenade and show its trajectory; release to throw (Xbox LT) |
 | Right **B** | Reload (Xbox **X**) |
@@ -124,13 +124,13 @@ Press left **Y** to leave a turret or an ordinary vehicle seat when the game all
 
 In menus and on the virtual screen, the face buttons and sticks keep their original Xbox mappings. Hold both Grips and move the left stick to use the D-pad there.
 
-Raise the optic into view and click the right stick. The lens moves with the weapon and shows the same magnified image to both eyes. The world around it stays in stereo. The lens closes when you remove a pistol optic, switch weapons, open a menu, or lose controller tracking.
+Raise the optic into view and click the right stick. The lens moves with the weapon and shows the same magnified image to both eyes. The world around it stays in stereo. Removing a pistol optic hides the lens until you refit it or turn aim off. Switching weapons, opening a menu, or losing controller tracking turns aim off.
 
 Use a single weapon in an Arcade match with a custom weapon set for a repeatable check. Move your head and wrist with the lens open. Check that the image stays inside the rear optic rim, only that area magnifies, and the view never changes to a flat scope screen.
 
 | Weapon | Mode | In-game check |
 | --- | --- | --- |
-| Pistol 9mm | Alternate, with silencer and optic | Click the right stick in primary mode and check that no lens opens. Press Y to fit the attachment, click the right stick to open the lens and press X to cycle zoom. Press Y with the lens open to remove it, then Y again to refit it. The lens should be gone in primary and open with a fresh stick click after refitting. |
+| Pistol 9mm | Alternate, with silencer and optic | Click the right stick in primary mode and check that no lens opens. Press Y to fit the attachment and see the lens appear. Press X to cycle zoom. Press Y to remove the optic and check that the lens disappears. Press Y again and check that the lens returns without another stick click. |
 | LX-18 | Alternate, with silencer and optic | Repeat the same sequence. Check that the lens follows the smaller, offset LX-18 optic and does not use the Pistol 9mm position. |
 | Vintage Rifle | Fixed optic | Click the right stick, step up/down with Y/X, and click again to close. Also check the water-tower pickup in The Russian Connection, which uses the Sniper Rifle housing. |
 | Sniper Rifle | Fixed optic | Repeat the rifle check, including switching away with the lens open and returning. |
