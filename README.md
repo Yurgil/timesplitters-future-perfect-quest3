@@ -88,12 +88,12 @@ Android accepts in-place updates signed by the same key. Back up your profile be
 | Right stick left/right | Turn smoothly or snap by 30°, 45°, or 60° |
 | Right stick up/down | On foot: next/previous weapon, one step per flick. In supported vehicles: vertical aiming. |
 | Tracked controllers | Aim held weapons |
-| Right stick click | Toggle the lens on the Vintage Rifle, Sniper Rifle, or Future Sniper |
+| Right stick click | Toggle the tracked lens when the weapon has a supported optic fitted |
 | Right trigger | Fire the held weapon (Xbox RT) |
 | Left trigger | On foot: hold to ready a grenade and show its trajectory; release to throw (Xbox LT) |
 | Right **B** | Reload (Xbox **X**) |
-| Left **X** | Change grenade type, or step down one zoom level with the lens open |
-| Left **Y** | Change the current weapon's function, or step up one zoom level with the lens open |
+| Left **X** | Change grenade type. With a lens open, step down on rifles or cycle zoom on pistols. |
+| Left **Y** | Change the current weapon's function, including fitting or removing a pistol optic. With a rifle lens open, step up one zoom level. |
 | Right **A** | Xbox **A** |
 | Left / right Grip | Xbox left / right shoulder inputs |
 | Left **Menu** (☰) | Pause / Xbox Start |
@@ -103,7 +103,7 @@ With Mag-Charger equipped, left **Y** toggles its vision mode.
 
 ### Throwing grenades
 
-1. Press left **X** to select an available grenade type. If the sniper lens is open, close it first: X/Y control zoom while the lens is open.
+1. Press left **X** to select an available grenade type. Close any open optic first so X selects grenades instead of changing zoom.
 2. Hold the **left trigger** and point the **left controller** toward the target. The dotted stereo trajectory starts at your left hand and ends at the predicted first contact.
 3. **Release the left trigger to throw.** The game keeps its original grenade timing and flight parameters; aim with the controller while holding the trigger.
 
@@ -124,7 +124,19 @@ Press left **Y** to leave a turret or an ordinary vehicle seat when the game all
 
 In menus and on the virtual screen, the face buttons and sticks keep their original Xbox mappings. Hold both Grips and move the left stick to use the D-pad there.
 
-With a sniper rifle equipped, raise its optic into view and click the right stick. The lens moves with the rifle and shows the same magnified image to both eyes. The world around it stays in stereo. The lens closes when you switch weapons, open a menu, or lose controller tracking.
+Raise the optic into view and click the right stick. The lens moves with the weapon and shows the same magnified image to both eyes. The world around it stays in stereo. The lens closes when you remove a pistol optic, switch weapons, open a menu, or lose controller tracking.
+
+Use a single weapon in an Arcade match with a custom weapon set for a repeatable check. Move your head and wrist with the lens open. Check that the image stays inside the rear optic rim, only that area magnifies, and the view never changes to a flat scope screen.
+
+| Weapon | Mode | In-game check |
+| --- | --- | --- |
+| Pistol 9mm | Alternate, with silencer and optic | Click the right stick in primary mode and check that no lens opens. Press Y to fit the attachment, click the right stick to open the lens and press X to cycle zoom. Press Y with the lens open to remove it, then Y again to refit it. The lens should be gone in primary and open with a fresh stick click after refitting. |
+| LX-18 | Alternate, with silencer and optic | Repeat the same sequence. Check that the lens follows the smaller, offset LX-18 optic and does not use the Pistol 9mm position. |
+| Vintage Rifle | Fixed optic | Click the right stick, step up/down with Y/X, and click again to close. Also check the water-tower pickup in The Russian Connection, which uses the Sniper Rifle housing. |
+| Sniper Rifle | Fixed optic | Repeat the rifle check, including switching away with the lens open and returning. |
+| Sci-Fi Sniper Rifle (Future Sniper) | Fixed optic | Repeat the rifle check and verify the existing scope position in Time to Split. |
+
+The Kruger 9mm's silencer does not include an optical scope. Mag-Charger's alternate vision mode is separate and keeps its existing behavior.
 
 Open **Settings → VR Options** from the main menu or **Options → VR Options** while paused. **Turn Type** defaults to **Smooth**. Select **Snap** to show **Snap Angle**. Changes apply immediately and are saved between launches.
 
