@@ -74,6 +74,7 @@ static _Thread_local struct {
 
 enum { TSFP_OFF_HAND_SLOT = TSFP_WEAPON_OFF_SLOT, TSFP_MAIN_HAND_SLOT = TSFP_WEAPON_MAIN_SLOT };
 enum { TSFP_PLAYER_OFF_HAND = 0x184, TSFP_PLAYER_MAIN_HAND = 0x55c, TSFP_PLAYER_GRENADE = 0x934 };
+enum { TSFP_HAND_WEAPON_ID = 0x30, TSFP_HAND_FIRE_MODE = 0x38, TSFP_HAND_VIEW_ENTITY = 0x54 };
 enum { TSFP_CAMERA_VEHICLE = 0x400u };
 static const unsigned player_hand_state[] = { TSFP_PLAYER_OFF_HAND, TSFP_PLAYER_MAIN_HAND };
 static _Thread_local struct {
@@ -83,11 +84,12 @@ static _Thread_local struct {
     XrVector3f particle_body_offset;
 } weapon;
 static _Thread_local int uplink_map_source;
-static _Thread_local struct {
-    uint32_t id;
+typedef struct {
+    uint32_t model;
     TsfpScopeGeometry geometry;
     XrVector3f body_offset;
-} scope_lens;
+} TsfpScopeLens;
+static _Thread_local TsfpScopeLens scope_lens[TSFP_AVATAR_HANDS];
 static _Thread_local struct {
     uint32_t caller;
     float projection[16], view[16], position[3];
@@ -118,7 +120,7 @@ void tsfp_stereo_probe_enable(int probe)
 void tsfp_stereo_begin_frame(void)
 {
     weapon.active_projection = NULL;
-    scope_lens.id = UINT32_MAX;
+    memset(scope_lens, 0, sizeof scope_lens);
     ++kept.frame;
     memset(&avatar, 0, sizeof avatar);
     memset(&held, 0, sizeof held);
@@ -1014,6 +1016,25 @@ static int weapon_target(const tsfp_guest_vm *vm, uint32_t id, unsigned hand,
     return tsfp_weapon_target(id, hand, story_scene, wrist, avatar.camera_aim[hand], target);
 }
 
+static int weapon_node_pose(const tsfp_guest_vm *vm, uint32_t header, unsigned nodes, unsigned matrices,
+                            uint32_t cache, unsigned index, XrMatrix4x4f *pose, uint32_t *draw_mask)
+{
+    if (!cache || index >= nodes || nodes > TSFP_XBR_MAX_AVATAR_NODES ||
+        header < nodes * TSFP_XBR_NODE_BYTES)
+        return -1;
+    const uint8_t *node = vm->resolve(vm->host,
+        header - (nodes - index) * TSFP_XBR_NODE_BYTES, TSFP_XBR_NODE_BYTES, 0);
+    if (!node || node[TSFP_XBR_MATRIX] >= matrices)
+        return -1;
+    const void *matrix = vm->resolve(vm->host, cache + node[TSFP_XBR_MATRIX] * sizeof *pose, sizeof *pose, 0);
+    if (!matrix)
+        return -1;
+    memcpy(pose, matrix, sizeof *pose);
+    if (draw_mask)
+        *draw_mask = word(node + TSFP_XBR_NODE_DRAW_MASK);
+    return node[TSFP_XBR_MATRIX];
+}
+
 static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
                         uint32_t instance, uint32_t view, XrMatrix4x4f *camera_move,
                         XrMatrix4x4f *mounted_pose, XrVector3f *body_offset)
@@ -1025,25 +1046,14 @@ static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
     const uint32_t header = instance ? guest_word(vm, instance + 4u) : 0;
     const unsigned nodes = header ? guest_word(vm, header) : 0;
     const unsigned matrices = header ? guest_word(vm, header + 4u) : 0;
-    if (profile->node >= nodes || nodes > TSFP_XBR_MAX_AVATAR_NODES ||
-        header < nodes * TSFP_XBR_NODE_BYTES)
-        return 0;
-    const uint8_t *node = vm->resolve(vm->host,
-        header - (nodes - profile->node) * TSFP_XBR_NODE_BYTES, TSFP_XBR_NODE_BYTES, 0);
-    if (!node || node[TSFP_XBR_MATRIX] >= matrices)
-        return 0;
-    const uint32_t cache = guest_word(vm, instance + 0x20u + view * 4u);
-    const void *housing = cache && (!avatar.cart_rider || cache != guest_word(vm, instance + 0x10u)) ?
-        vm->resolve(vm->host, cache + node[TSFP_XBR_MATRIX] * sizeof(XrMatrix4x4f),
-                    sizeof(XrMatrix4x4f), 0) : NULL;
-    if (!housing)
-        return 0;
-
+    const uint32_t cache = header ? guest_word(vm, instance + 0x20u + view * 4u) : 0;
     XrMatrix4x4f target, source;
     XrVector3f offset;
-    if (!weapon_target(vm, id, hand, &target, &offset))
+    if (!cache || (avatar.cart_rider && cache == guest_word(vm, instance + 0x10u)))
         return 0;
-    memcpy(&source, housing, sizeof source);
+    const int housing = weapon_node_pose(vm, header, nodes, matrices, cache, profile->node, &source, NULL);
+    if (housing < 0 || !weapon_target(vm, id, hand, &target, &offset))
+        return 0;
     if (!tsfp_weapon_correction(&source, &target, camera_move))
         return 0;
     if (mounted_pose)
@@ -1065,9 +1075,24 @@ static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
         kept.shots[slot].frame = kept.frame;
         const TsfpScopeProfile *scope = tsfp_scope_profile(id);
         if (scope) {
-            scope_lens.geometry = tsfp_scope_geometry(id, scope, story_weapon_scene(vm), &target);
-            scope_lens.body_offset = offset;
-            scope_lens.id = id;
+            TsfpScopeGeometry geometry = tsfp_scope_geometry(id, scope, story_weapon_scene(vm), &target);
+            int placed = 1;
+            if (scope->optic_node) {
+                /* Vulkan uploads the tracked pose once, typically on the
+                 * receiver. Use the guest's 8F5E0 node predicate, which is
+                 * already valid then and also follows equip animations. */
+                uint32_t draw_mask = 0;
+                XrMatrix4x4f optic_source;
+                placed = weapon_node_pose(vm, header, nodes, matrices, cache, scope->optic_node,
+                                          &optic_source, &draw_mask) >= 0 &&
+                    (!draw_mask || (guest_word(vm, instance + TSFP_XBR_MODEL_DRAW_FLAGS) & draw_mask));
+                if (placed) {
+                    XrMatrix4x4f optic;
+                    XrMatrix4x4f_Multiply(&optic, camera_move, &optic_source);
+                    placed = tsfp_scope_place_animated_lens(&geometry, scope, &optic);
+                }
+            }
+            scope_lens[hand] = (TsfpScopeLens){placed ? instance : 0, geometry, offset};
         }
     } else if (id == TSFP_UPLINK) {
         locate_uplink_emitters(vm, cache, matrices, hand, posed_wrist(hand), camera_move);
@@ -1076,8 +1101,8 @@ static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
     const uint64_t bit = UINT64_C(1) << id;
     if (!(reported & bit)) {
         reported |= bit;
-        fprintf(stderr, "[6DoF] Mounted weapon %u (%s), node %u, matrix %u, %s hand\n",
-                id, profile->asset, profile->node, node[TSFP_XBR_MATRIX], hand_names[hand]);
+        fprintf(stderr, "[6DoF] Mounted weapon %u (%s), node %u, matrix %d, %s hand\n",
+                id, profile->asset, profile->node, housing, hand_names[hand]);
     }
     return 1;
 }
@@ -1203,47 +1228,65 @@ static const uint8_t *handheld_weapon_player(const tsfp_guest_vm *vm)
     return NULL;
 }
 
-uint32_t tsfp_stereo_scope_weapon(unsigned *hand)
+TsfpScopeTarget tsfp_stereo_scope_target(void)
 {
     tsfp_guest_vm vm;
     xbox_GetGuestVirtualMemory(&vm);
     const uint8_t *player = first_person_player(&vm);
+    TsfpScopeTarget fallback = {0};
     if (!player)
-        return UINT32_MAX;
-    const uint32_t main = word(player + TSFP_PLAYER_MAIN_HAND + 0x30u);
+        return fallback;
+    const uint8_t *main = player + TSFP_PLAYER_MAIN_HAND;
+    const int has_main = word(main + TSFP_HAND_WEAPON_ID) != UINT32_MAX && word(main + TSFP_HAND_VIEW_ENTITY);
     for (int slot = TSFP_MAIN_HAND_SLOT; slot >= TSFP_OFF_HAND_SLOT; --slot) {
         const uint8_t *state = player + player_hand_state[slot];
-        const uint32_t id = word(state + 0x30u);
-        if (tsfp_scope_profile(id) && render_model(&vm, word(state + 0x54u))) {
-            *hand = tsfp_weapon_hand(slot, main != UINT32_MAX && word(player + 0x5b0u));
-            return id;
-        }
+        const uint32_t id = word(state + TSFP_HAND_WEAPON_ID);
+        const TsfpScopeProfile *profile = tsfp_scope_profile(id);
+        const uint32_t model = profile ? render_model(&vm, word(state + TSFP_HAND_VIEW_ENTITY)) : 0;
+        if (!model)
+            continue;
+        const TsfpScopeTarget target = {id, model, tsfp_weapon_hand(slot, has_main),
+            tsfp_scope_optic_present(profile, word(state + TSFP_HAND_FIRE_MODE))};
+        if (target.optic_present)
+            return target;
+        if (!fallback.model)
+            fallback = target;
     }
-    return UINT32_MAX;
+    return fallback;
 }
 
-int tsfp_stereo_scope_camera(uint32_t id, TsfpScopeGeometry *scope)
+static int scope_target_ready(TsfpScopeTarget target)
 {
-    unsigned hand;
-    if (id == UINT32_MAX || tsfp_stereo_scope_weapon(&hand) != id || !tsfp_xr_touch_tracked(hand))
+    if (!target.model || !target.optic_present || !tsfp_xr_touch_tracked(target.hand))
         return 0;
-    const TsfpScopeProfile *profile = tsfp_scope_profile(id);
-    XrMatrix4x4f target;
+    const TsfpScopeTarget current = tsfp_stereo_scope_target();
+    return current.optic_present && tsfp_scope_same_target(target, current);
+}
+
+int tsfp_stereo_scope_camera(TsfpScopeTarget target, TsfpScopeGeometry *scope)
+{
+    if (!scope_target_ready(target))
+        return 0;
+    const TsfpScopeProfile *profile = tsfp_scope_profile(target.id);
+    XrMatrix4x4f pose;
     tsfp_guest_vm vm;
     xbox_GetGuestVirtualMemory(&vm);
     const int story_scene = story_weapon_scene(&vm);
-    if (!profile || !tracked_weapon_target(id, hand, story_scene, &target))
+    if (!profile || !tracked_weapon_target(target.id, target.hand, story_scene, &pose))
         return 0;
-    *scope = tsfp_scope_geometry(id, profile, story_scene, &target);
+    *scope = tsfp_scope_geometry(target.id, profile, story_scene, &pose);
     return 1;
 }
 
-int tsfp_stereo_scope_lens(uint32_t id, TsfpScopeGeometry *scope, XrVector3f *body_offset)
+int tsfp_stereo_scope_lens(TsfpScopeTarget target, TsfpScopeGeometry *scope, XrVector3f *body_offset)
 {
-    if (id == UINT32_MAX || scope_lens.id != id)
+    if (!scope_target_ready(target))
         return 0;
-    *scope = scope_lens.geometry;
-    *body_offset = scope_lens.body_offset;
+    const TsfpScopeLens *lens = &scope_lens[target.hand];
+    if (lens->model != target.model)
+        return 0;
+    *scope = lens->geometry;
+    *body_offset = lens->body_offset;
     return 1;
 }
 

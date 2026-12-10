@@ -77,6 +77,7 @@ if(TSFP_BUILD_RUNTIME)
         "${CMAKE_CURRENT_SOURCE_DIR}/projection_probe.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/stereo_probe.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/sniper_scope_render.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/grenade_render.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/uplink_render.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/xr.c")
     target_include_directories(xbox_d3d8 PRIVATE
@@ -115,7 +116,8 @@ if(TSFP_BUILD_RUNTIME)
     target_include_directories(tsfp_boot PRIVATE
         "${TITLE}" "${TITLE}/recomp" "${XBOX_RUNTIME}/include"
         "${TSFP_SHARED_SOURCE}/native" "${TSFP_SHARED_SOURCE}"
-        "${VK_DEPS}/Vulkan-Headers/include" "${XR_API}/include")
+        "${VK_DEPS}/Vulkan-Headers/include" "${XR_API}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../external/openxr-sdk-source/src/common")
     target_compile_definitions(tsfp_boot PRIVATE
         TSFP_RECORD_STATUS_FLAGS=1 RECOMP_NUMERIC_POLICY_HEADER="pc_native_numeric.h"
         TSFP_QUEST_STEREO_PROBE)

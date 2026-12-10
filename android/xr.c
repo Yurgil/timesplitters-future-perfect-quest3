@@ -15,7 +15,7 @@
 #include <recompvr/openxr.h>
 #include <recompvr/vulkan.h>
 #include "projection_probe.h"
-#include "sniper_scope.h"
+#include "scope_controls.h"
 #include "stereo_backend.h"
 #include "stereo_math.h"
 #include "stereo_probe.h"
@@ -75,11 +75,7 @@ static struct {
     XrPosef touch_pose[TOUCH_POSES][HANDS];
     unsigned touch_valid;
     TsfpRightStickState right_stick;
-    struct {
-        uint32_t weapon, previous_buttons;
-        unsigned zoom;
-        int active;
-    } scope;
+    TsfpScopeControls scope;
     int last_snap_degrees;
     XrActionSet controls;
     XrAction actions[ACTIONS];
@@ -716,7 +712,7 @@ static void locate_touch_poses(void)
 static void reset_vr_controls(void)
 {
     xr.right_stick = (TsfpRightStickState){0};
-    xr.scope.active = 0;
+    xr.scope.requested = 0;
     atomic_store_explicit(&pending_snap, 0, memory_order_relaxed);
 }
 
@@ -738,30 +734,10 @@ static void vr_right_stick(RecompPadState *state, XrVector2f stick, int mounted)
 
 static void sync_scope_controls(RecompPadState *state, int immersive, int calibrating)
 {
-    const uint32_t pressed = state->buttons & ~xr.scope.previous_buttons;
-    xr.scope.previous_buttons = state->buttons;
-    unsigned hand;
-    const uint32_t weapon = immersive && tsfp_vk_scope_supported() ?
-        tsfp_stereo_scope_weapon(&hand) : UINT32_MAX;
-    if (weapon != xr.scope.weapon || weapon == UINT32_MAX || !tsfp_xr_touch_tracked(hand))
-        xr.scope.active = 0;
-    xr.scope.weapon = weapon;
-    if (weapon == UINT32_MAX)
-        return;
-
-    /* The default Xbox aim button normally zooms the entire game camera. */
-    state->buttons &= ~RECOMP_PAD_RIGHT_THUMB;
-    if (!calibrating && (pressed & RECOMP_PAD_RIGHT_THUMB) && tsfp_xr_touch_tracked(hand)) {
-        xr.scope.active = !xr.scope.active;
-        xr.scope.zoom = 0;
-    }
-    if (xr.scope.active) {
-        if ((pressed & RECOMP_PAD_DPAD_UP) && xr.scope.zoom + 1 < TSFP_SCOPE_ZOOM_STEPS)
-            ++xr.scope.zoom;
-        if ((pressed & RECOMP_PAD_DPAD_DOWN) && xr.scope.zoom)
-            --xr.scope.zoom;
-        state->buttons &= ~(RECOMP_PAD_DPAD_UP | RECOMP_PAD_DPAD_DOWN);
-    }
+    const TsfpScopeTarget target = immersive && tsfp_vk_scope_supported() ?
+        tsfp_stereo_scope_target() : (TsfpScopeTarget){0};
+    state->buttons = tsfp_scope_controls(&xr.scope, target, state->buttons,
+                                         target.model && tsfp_xr_touch_tracked(target.hand), calibrating);
 }
 
 static void sync_controls(int immersive)
@@ -1074,9 +1050,9 @@ void tsfp_xr_ghost_camera(const float game_view[16], float eyes[TSFP_XR_EYES][TS
 static int scope_view(XrView *view)
 {
     TsfpScopeGeometry geometry;
-    if (!xr.scope.active || !tsfp_stereo_scope_camera(xr.scope.weapon, &geometry))
+    if (!tsfp_scope_controls_open(&xr.scope) || !tsfp_stereo_scope_camera(xr.scope.target, &geometry))
         return 0;
-    *view = tsfp_scope_view(&geometry, xr.scope.zoom, &xr.anchor);
+    *view = tsfp_scope_view(xr.scope.target.id, &geometry, xr.scope.zoom, &xr.anchor);
     return 1;
 }
 
@@ -1097,8 +1073,8 @@ int tsfp_xr_scope_matrices(float rows[16])
 int tsfp_xr_scope_lens(TsfpScopeGeometry *geometry, float rows[32])
 {
     XrVector3f body_offset;
-    if (!xr.world_active || !xr.scope.active ||
-        !tsfp_stereo_scope_lens(xr.scope.weapon, geometry, &body_offset))
+    if (!xr.world_active || !tsfp_scope_controls_open(&xr.scope) ||
+        !tsfp_stereo_scope_lens(xr.scope.target, geometry, &body_offset))
         return 0;
     XrPosef anchor = xr.anchor;
     XrVector3f_Add(&anchor.position, &anchor.position, &body_offset);
