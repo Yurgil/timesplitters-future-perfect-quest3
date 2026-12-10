@@ -138,6 +138,8 @@ Use a single weapon in an Arcade match with a custom weapon set for a repeatable
 
 The Kruger 9mm's silencer does not include an optical scope. Mag-Charger's alternate vision mode is separate and keeps its existing behavior.
 
+For the campaign check, start **The Russian Connection** and wait until Tipper hands over the Pistol 9mm and control returns. If the optic is already fitted, click the right stick without pressing Y. Otherwise fit the attachment with Y first. With aim on, remove and refit it with Y and check that the lens disappears and returns without another stick click.
+
 Open **Settings → VR Options** from the main menu or **Options → VR Options** while paused. **Turn Type** defaults to **Smooth**. Select **Snap** to show **Snap Angle**. Changes apply immediately and are saved between launches.
 
 | VR option | Values |

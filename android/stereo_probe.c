@@ -25,7 +25,7 @@ static int enabled;
 static _Thread_local unsigned camera_calls;
 static _Thread_local struct {
     uint32_t body, header, player_entity, arms, view_weapon[TSFP_AVATAR_HANDS], weapon_id[TSFP_AVATAR_HANDS], flash_weapon;
-    uint32_t shield[TSFP_AVATAR_HANDS], optic_model[TSFP_AVATAR_HANDS];
+    uint32_t shield[TSFP_AVATAR_HANDS];
     const uint8_t *body_nodes, *active_header;
     uint8_t *camera_palette;
     const void *world_projection, *active_projection;
@@ -1017,7 +1017,7 @@ static int weapon_target(const tsfp_guest_vm *vm, uint32_t id, unsigned hand,
 }
 
 static int weapon_node_pose(const tsfp_guest_vm *vm, uint32_t header, unsigned nodes, unsigned matrices,
-                            uint32_t cache, unsigned index, XrMatrix4x4f *pose)
+                            uint32_t cache, unsigned index, XrMatrix4x4f *pose, uint32_t *draw_mask)
 {
     if (!cache || index >= nodes || nodes > TSFP_XBR_MAX_AVATAR_NODES ||
         header < nodes * TSFP_XBR_NODE_BYTES)
@@ -1030,6 +1030,8 @@ static int weapon_node_pose(const tsfp_guest_vm *vm, uint32_t header, unsigned n
     if (!matrix)
         return -1;
     memcpy(pose, matrix, sizeof *pose);
+    if (draw_mask)
+        *draw_mask = word(node + TSFP_XBR_NODE_DRAW_MASK);
     return node[TSFP_XBR_MATRIX];
 }
 
@@ -1049,7 +1051,7 @@ static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
     XrVector3f offset;
     if (!cache || (avatar.cart_rider && cache == guest_word(vm, instance + 0x10u)))
         return 0;
-    const int housing = weapon_node_pose(vm, header, nodes, matrices, cache, profile->node, &source);
+    const int housing = weapon_node_pose(vm, header, nodes, matrices, cache, profile->node, &source, NULL);
     if (housing < 0 || !weapon_target(vm, id, hand, &target, &offset))
         return 0;
     if (!tsfp_weapon_correction(&source, &target, camera_move))
@@ -1072,15 +1074,20 @@ static int weapon_mount(const tsfp_guest_vm *vm, unsigned slot, unsigned hand,
         kept.shots[slot].entity = avatar.player_entity;
         kept.shots[slot].frame = kept.frame;
         const TsfpScopeProfile *scope = tsfp_scope_profile(id);
-        /* Detachable optics can already be selected in the game state
-         * while still hidden partway through the equip animation. */
-        if (scope && (!scope->optic_node || avatar.optic_model[hand] == instance)) {
+        if (scope) {
             TsfpScopeGeometry geometry = tsfp_scope_geometry(id, scope, story_weapon_scene(vm), &target);
-            XrMatrix4x4f optic_source, optic;
             int placed = 1;
             if (scope->optic_node) {
-                placed = weapon_node_pose(vm, header, nodes, matrices, cache, scope->optic_node, &optic_source) >= 0;
+                /* Vulkan uploads the tracked pose once, typically on the
+                 * receiver. Use the guest's 8F5E0 node predicate, which is
+                 * already valid then and also follows equip animations. */
+                uint32_t draw_mask = 0;
+                XrMatrix4x4f optic_source;
+                placed = weapon_node_pose(vm, header, nodes, matrices, cache, scope->optic_node,
+                                          &optic_source, &draw_mask) >= 0 &&
+                    (!draw_mask || (guest_word(vm, instance + TSFP_XBR_MODEL_DRAW_FLAGS) & draw_mask));
                 if (placed) {
+                    XrMatrix4x4f optic;
                     XrMatrix4x4f_Multiply(&optic, camera_move, &optic_source);
                     placed = tsfp_scope_place_animated_lens(&geometry, scope, &optic);
                 }
@@ -2497,12 +2504,8 @@ int tsfp_stereo_model_begin(uint32_t instance, uint32_t node, uint32_t view)
                 const unsigned hand = kept.slot_hand[slot];
                 if (held.drawn_slots & (1u << slot))
                     avatar.role = TSFP_MODEL_HIDDEN;
-                else {
+                else
                     avatar.role = hand == TSFP_AVATAR_LEFT ? TSFP_MODEL_LEFT_WEAPON : TSFP_MODEL_RIGHT_WEAPON;
-                    const TsfpScopeProfile *scope = tsfp_scope_profile(avatar.weapon_id[slot]);
-                    if (scope && scope->optic_node && node == scope->optic_node)
-                        avatar.optic_model[hand] = instance;
-                }
                 break;
             }
         }
