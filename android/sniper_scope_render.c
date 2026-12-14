@@ -64,7 +64,7 @@ static int initialize(void)
         return scope.constants != NULL;
     scope.attempted = 1;
     char error[1024] = {0};
-    RhiShaderSource source = {.hlsl = shader, .len = sizeof shader - 1, .name = "XR Sniper Lens",
+    RhiShaderSource source = {.hlsl = shader, .len = sizeof shader - 1, .name = "XR Weapon Lens",
         .entry = "vs_main", .target = "vs_4_0", .optimize = 1};
     scope.vertex = rhi_shader_create(RHI_STAGE_VERTEX, &source, error, sizeof error);
     if (!scope.vertex)
@@ -92,7 +92,7 @@ static int initialize(void)
         return 1;
 
 fail:
-    fprintf(stderr, "[XR] Could not initialize the sniper lens renderer %s\n", error);
+    fprintf(stderr, "[XR] Could not initialize the weapon lens renderer %s\n", error);
     tsfp_scope_render_destroy();
     scope.attempted = 1;
     return 0;
@@ -131,7 +131,7 @@ void tsfp_scope_render(RhiView *image)
     static int reported;
     if (!reported) {
         reported = 1;
-        fprintf(stderr, "[XR] Submitted a tracked sniper lens with a shared mono image\n");
+        fprintf(stderr, "[XR] Submitted a tracked weapon lens with a shared mono image\n");
     }
 #endif
     rhi_set_textures(SCOPE_TEXTURE, 1, (RhiView *[]){NULL});

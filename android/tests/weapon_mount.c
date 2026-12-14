@@ -1,6 +1,6 @@
 #include "uplink_math.h"
 #include "stereo_math.h"
-#include "sniper_scope.h"
+#include "scope_controls.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -136,7 +136,7 @@ static void check_asset(unsigned id, const TsfpWeaponProfile *profile, const uin
 static void check_scope(unsigned id, const TsfpScopeProfile *profile, int story_scene,
                         const XrMatrix4x4f *mount, XrVector3f muzzle, XrVector3f forward)
 {
-    const TsfpScopeGeometry scope = tsfp_scope_geometry(id, profile, story_scene, mount);
+    TsfpScopeGeometry scope = tsfp_scope_geometry(id, profile, story_scene, mount);
     XrVector3f expected_center = {-.270f, -.001f, .052f};
     if (id == TSFP_WEAPON_SNIPER_BOLT && story_scene == TSFP_SCENE_RUSSIAN_CONNECTION)
         expected_center = (XrVector3f){-.334f, -.0003f, .0598f};
@@ -145,14 +145,28 @@ static void check_scope(unsigned id, const TsfpScopeProfile *profile, int story_
     if (id == TSFP_WEAPON_FUTURE_SNIPER)
         expected_center = (XrVector3f){.001f,
             story_scene == TSFP_SCENE_TIME_TO_SPLIT ? .145f : .140f, .207f};
-    near(scope.center, transformed(mount, expected_center));
+    if (profile->optic_node) {
+        /* The pistol optic's X axis points down the bore (receiver +Z).
+         * Give it a separate translation and check that the lens moves
+         * with that pose, not with the receiver origin. */
+        const XrMatrix4x4f node = {{0,0,1,0, 0,1,0,0, -1,0,0,0, .01f,.12f,.05f,1}};
+        XrMatrix4x4f optic;
+        XrMatrix4x4f_Multiply(&optic, mount, &node);
+        assert(tsfp_scope_place_animated_lens(&scope, profile, &optic));
+        near(scope.center, transformed(&optic, profile->center));
+        assert(fabsf(XrVector3f_Dot(&scope.right, &forward)) < .0001f);
+        assert(fabsf(XrVector3f_Dot(&scope.up, &forward)) < .0001f);
+        assert(!tsfp_scope_place_animated_lens(&scope, profile, &(XrMatrix4x4f){0}));
+    } else {
+        near(scope.center, transformed(mount, expected_center));
+    }
     near(scope.muzzle, muzzle);
     near(scope.forward, forward);
     const XrPosef anchor = {{0,.70710678f,0,.70710678f}, {2,1,-3}};
     const XrVector4f on_axis = {muzzle.x + 40*forward.x, muzzle.y + 40*forward.y,
         muzzle.z + 40*forward.z, 1};
-    const XrVector4f off_axis = {on_axis.x + .25f*scope.right.x, on_axis.y + .25f*scope.right.y,
-        on_axis.z + .25f*scope.right.z, 1};
+    const XrVector4f off_axis = {on_axis.x + .16f*scope.right.x, on_axis.y + .16f*scope.right.y,
+        on_axis.z + .16f*scope.right.z, 1};
     XrMatrix4x4f game;
     XrMatrix4x4f_CreateProjection(&game, GRAPHICS_D3D, -1, 1, 1, -1, .05f, 100.f);
     XrVector4f guest_axis, guest_offset;
@@ -160,7 +174,7 @@ static void check_scope(unsigned id, const TsfpScopeProfile *profile, int story_
     XrMatrix4x4f_TransformVector4f(&guest_offset, &game, &off_axis);
     float previous_x = 0;
     for (unsigned zoom = 0; zoom < TSFP_SCOPE_ZOOM_STEPS; ++zoom) {
-        const XrView view = tsfp_scope_view(&scope, zoom, &anchor);
+        const XrView view = tsfp_scope_view(id, &scope, zoom, &anchor);
         XrMatrix4x4f reproject;
         assert(tsfp_xbox_eye_transform_depth(&reproject, &game, &anchor, &view, 1, .05f, 100.f));
         XrVector4f center, beside;
@@ -171,6 +185,74 @@ static void check_scope(unsigned id, const TsfpScopeProfile *profile, int story_
         assert(x > previous_x && x < 1 && fabsf(beside.y / beside.w) < .001f);
         previous_x = x;
     }
+}
+
+static void check_pistol_optic_mesh(unsigned id, const uint8_t *asset, uint32_t bytes)
+{
+    const TsfpScopeProfile *scope = tsfp_scope_profile(id);
+    assert(scope && scope->optic_node);
+    const uint32_t header = word(asset + 4), count = word(asset + header);
+    assert(scope->optic_node < count && count <= header / TSFP_XBR_NODE_BYTES);
+    const uint8_t *node = asset + header - (count - scope->optic_node) * TSFP_XBR_NODE_BYTES;
+    assert(node[TSFP_XBR_MATRIX] < word(asset + header + 4));
+    const uint32_t start = word(node + 4), end = word(node + 8);
+    assert(start < end && end <= bytes && (end - start) % 16 == 0);
+    /* Check that the mounted disc sits just behind the rear rim and fits
+     * inside its vertices on all four sides in the optic's local plane. */
+    unsigned quadrants = 0;
+    for (uint32_t offset = start; offset < end; offset += 16) {
+        XrVector3f vertex;
+        memcpy(&vertex, asset + offset, sizeof vertex);
+        const XrVector3f d = difference(vertex, scope->center);
+        const float r = hypotf(d.y, d.z);
+        if (d.x > 0 && d.x < .012f && r >= scope->radius && r < scope->radius + .008f)
+            quadrants |= 1u << ((d.y > 0 ? 2 : 0) | (d.z > 0 ? 1 : 0));
+    }
+    assert(quadrants == 15u);
+}
+
+static void check_scope_controls(void)
+{
+    const uint32_t aim = RECOMP_PAD_RIGHT_THUMB, alt = RECOMP_PAD_DPAD_UP, down = RECOMP_PAD_DPAD_DOWN;
+    const uint32_t pistols[] = {TSFP_WEAPON_PISTOL_9MM, TSFP_WEAPON_LX18};
+    for (unsigned i = 0; i < sizeof pistols / sizeof pistols[0]; ++i) {
+        TsfpScopeControls controls = {0};
+        const TsfpScopeProfile *profile = tsfp_scope_profile(pistols[i]);
+        TsfpScopeTarget pistol = {pistols[i], 100, TSFP_AVATAR_RIGHT, tsfp_scope_optic_present(profile, 0)};
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && !tsfp_scope_controls_open(&controls));
+        pistol.optic_present = tsfp_scope_optic_present(profile, 1);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, down, 1, 0) == 0 && controls.zoom == 2);
+        assert(tsfp_scope_controls(&controls, pistol, down, 1, 0) == 0 && controls.zoom == 2);
+        assert(tsfp_scope_controls(&controls, pistol, alt, 1, 0) == alt && tsfp_scope_controls_open(&controls));
+        pistol.optic_present = tsfp_scope_optic_present(profile, 0);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+        pistol.optic_present = tsfp_scope_optic_present(profile, 1);
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, pistol, 0, 1, 0) == 0);
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && tsfp_scope_controls_open(&controls) && !controls.zoom);
+        /* A second pistol with the same ID must not inherit this optic. */
+        ++pistol.model;
+        assert(tsfp_scope_controls(&controls, pistol, aim, 1, 0) == 0 && !tsfp_scope_controls_open(&controls));
+    }
+
+    const uint32_t rifles[] = {TSFP_WEAPON_SNIPER_BOLT, TSFP_WEAPON_SNIPER_RIFLE, TSFP_WEAPON_FUTURE_SNIPER};
+    for (unsigned i = 0; i < sizeof rifles / sizeof rifles[0]; ++i) {
+        const TsfpScopeProfile *profile = tsfp_scope_profile(rifles[i]);
+        assert(tsfp_scope_optic_present(profile, 0) && tsfp_scope_optic_present(profile, 1));
+        const TsfpScopeTarget rifle = {rifles[i], 100, TSFP_AVATAR_RIGHT, 1};
+        TsfpScopeControls controls = {0};
+        assert(tsfp_scope_controls(&controls, rifle, aim, 1, 0) == 0 && tsfp_scope_controls_open(&controls));
+        assert(tsfp_scope_controls(&controls, rifle, alt, 1, 0) == 0 && controls.zoom == 1);
+        assert(tsfp_scope_controls(&controls, rifle, down, 1, 0) == 0 && controls.zoom == 0);
+        assert(tsfp_scope_controls(&controls, rifle, 0, 0, 0) == 0 && !tsfp_scope_controls_open(&controls));
+    }
+    assert(!tsfp_scope_optic_present(tsfp_scope_profile(TSFP_WEAPON_KRUGER), 1));
+    assert(!tsfp_scope_optic_present(tsfp_scope_profile(TSFP_WEAPON_MAG_CHARGER), 1));
+    TsfpScopeControls controls = {0};
+    assert(tsfp_scope_controls(&controls, (TsfpScopeTarget){0}, aim | alt, 0, 0) == (aim | alt));
 }
 
 static void check_pose(unsigned id, const TsfpWeaponProfile *profile, unsigned hand, int story_scene, XrQuaternionf aim)
@@ -470,6 +552,7 @@ int main(int argc, char **argv)
     fclose(file);
 
     check_uplink();
+    check_scope_controls();
     check_weapon_effects(pak, bytes);
     check_spawned_muzzle_particles();
 
@@ -491,6 +574,8 @@ int main(int argc, char **argv)
         uint32_t size = 0;
         const uint8_t *asset = find_asset(pak, bytes, profile->asset, &size);
         check_asset(id, profile, asset, size);
+        if (id == TSFP_WEAPON_PISTOL_9MM || id == TSFP_WEAPON_LX18)
+            check_pistol_optic_mesh(id, asset, size);
         const XrQuaternionf poses[] = {{0,0,1,0}, {.5f,.5f,.5f,.5f}, {0,0,.70710678f,.70710678f}};
         for (unsigned hand = 0; hand < TSFP_AVATAR_HANDS; ++hand)
             for (unsigned i = 0; i < sizeof poses / sizeof poses[0]; ++i)

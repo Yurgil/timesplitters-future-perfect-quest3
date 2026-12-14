@@ -86,9 +86,10 @@ int tsfp_xr_hud_matrices(float rows[32]);
 int tsfp_xr_held_matrices(XrVector3f body_offset, const float camera_correction[16], float rows[32]);
 struct XrMatrix4x4f;
 struct TsfpScopeGeometry;
-uint32_t tsfp_stereo_scope_weapon(unsigned *hand);
-int tsfp_stereo_scope_camera(uint32_t id, struct TsfpScopeGeometry *scope);
-int tsfp_stereo_scope_lens(uint32_t id, struct TsfpScopeGeometry *scope, XrVector3f *body_offset);
+struct TsfpScopeTarget;
+struct TsfpScopeTarget tsfp_stereo_scope_target(void);
+int tsfp_stereo_scope_camera(struct TsfpScopeTarget target, struct TsfpScopeGeometry *scope);
+int tsfp_stereo_scope_lens(struct TsfpScopeTarget target, struct TsfpScopeGeometry *scope, XrVector3f *body_offset);
 int tsfp_stereo_weapon_attachment(TsfpModelRole role, XrVector3f *body_offset, struct XrMatrix4x4f *camera_move);
 int tsfp_stereo_weapon_effect_attachment(TsfpModelRole role, XrVector3f *body_offset,
                                          struct XrMatrix4x4f *camera_move);

@@ -24,6 +24,7 @@ enum {
     TSFP_SCENE_U_GENIX = 22
 };
 enum {
+    TSFP_WEAPON_PISTOL_9MM = 0,
     TSFP_WEAPON_KRUGER = 1,
     TSFP_WEAPON_LX18 = 2,
     TSFP_WEAPON_REVOLVER = 3,
@@ -50,7 +51,7 @@ enum {
  * rifle convention is not shared across assets. Empty entries are unarmed
  * or use a scripted prop rather than a standard weapon model. */
 static const TsfpWeaponProfile tsfp_weapon_profiles[] = {
-    [0]  = { "pistol9mm_anim", 1, TSFP_WEAPON_GUN, {0,-.080f,-.035f}, {0,0,1}, {0,1,0}, {0,.060f,.301f} },
+    [TSFP_WEAPON_PISTOL_9MM] = { "pistol9mm_anim", 1, TSFP_WEAPON_GUN, {0,-.080f,-.035f}, {0,0,1}, {0,1,0}, {0,.060f,.301f} },
     [1]  = { "luger_anim", 1, TSFP_WEAPON_GUN, {0,-.115f,-.112f}, {0,0,1}, {0,1,0}, {0,.0353f,.2168f} },
     [TSFP_WEAPON_LX18] = { "glock_anim", 1, TSFP_WEAPON_GUN, {0,-.079f,-.019f}, {0,0,1}, {0,1,0}, {0,.045f,.176f} },
     [3]  = { "magnum_anim", 1, TSFP_WEAPON_GUN, {0,-.106f,-.043f}, {0,0,1}, {0,1,0}, {0,.059f,.368f} },
