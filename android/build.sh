@@ -120,6 +120,8 @@ for (( next=applied+1; next<count; ++next )); do
 done
 apply_patch "$runtime" android-vr-options.patch
 apply_patch "$runtime" android-xr-catacombs-trace.patch
+apply_patch "$pc" android-audio-sdl.patch
+apply_patch "$runtime" android-audio-dsound.patch
 
 xr_api="$root/build/openxr-api"
 xr_source="$root/external/openxr-sdk-source"

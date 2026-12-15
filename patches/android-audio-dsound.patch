@@ -1,0 +1,127 @@
+--- a/src/hle/hle_dsound.c
++++ b/src/hle/hle_dsound.c
+@@ -50,6 +50,7 @@
+ #include "dsound_buffer_model.h"
+ #include "xbox_adpcm.h"
+ #include "audio_output.h"
++#include "spatial_audio.h"
+ #include "gameplay/pc_spatial_audio.h"
+ #define PC_AUDIO_SETTINGS_IMPLEMENTATION
+ #include "interface/pc_audio_settings.h"
+@@ -97,6 +98,7 @@
+     uint64_t service_ms;         /* previous active pump, for busy-frame headroom */
+     uint32_t adaptive_lead_ms;   /* grows within 40..90 ms, reset with the slot */
+     int32_t  level;              /* the volume last sent, hundredths of a dB */
++    TsfpAudioSource source;
+     float pan;
+     int spatial;
+     float obstruction,room;
+@@ -545,6 +547,7 @@
+         b->dry = 1;
+     }
+     b->level = buffer_level(b, &is3d);
++    tsfp_audio_source_update(slot_of(b), &b->source);
+     recomp_audio_output_set_spatial(slot_of(b),b->pan,b->spatial);
+     recomp_audio_output_set_acoustics(slot_of(b),b->obstruction,b->room);
+     if (!recomp_audio_output_submit(slot_of(b), pcm, bytes, out->sample_rate,
+@@ -1607,30 +1610,48 @@
+         unsigned mode=HLE_MEM32(params+0x40u);
+         int enhanced=pc_audio_enhanced_enabled();
+         memcpy(relative,HLE_PTR(params+8u),sizeof relative);
++        float direct[3], minimum, maximum;
++        memcpy(&minimum, HLE_PTR(params+0x38u), sizeof minimum);
++        memcpy(&maximum, HLE_PTR(params+0x3Cu), sizeof maximum);
++        memcpy(direct, relative, sizeof direct);
+         if(mode!=1) {
+             float listener[3];memcpy(listener,HLE_PTR(ds+0x38u),sizeof listener);
++            for (unsigned axis = 0; axis < 3; ++axis)
++                direct[axis] -= listener[axis];
+             if(mode==0 && enhanced) {
+                 PcAcousticResult acoustic=pc_acoustic_guest(settings,listener,relative);
+                 obstruction=acoustic.obstruction;room=acoustic.room;
+                 memcpy(relative,acoustic.direction,sizeof relative);
+-            } else for(unsigned axis=0;axis<3;axis++)relative[axis]-=listener[axis];
++            } else memcpy(relative, direct, sizeof direct);
+         }
+         memcpy(front,HLE_PTR(ds+0x50u),sizeof front);
+         memcpy(up,HLE_PTR(ds+0x5Cu),sizeof up);
+-        float pan=enhanced?recomp_spatial_pan(relative,front,up,mode):0;
++        TsfpAudioSource source = tsfp_audio_source(direct, relative, front, up, mode, minimum, maximum);
++        float pan = recomp_spatial_pan(relative, front, up, mode);
+         lock();
+         for(unsigned i=0;i<SLOTS;i++) {
+             Buffer *b=&g_buffers[i];
+             if(b->iface && guest_readable(b->iface-0xCu,4u) &&
+                HLE_MEM32(b->iface-0xCu)==settings) {
+-                b->pan=pan;b->spatial=mode<2 && enhanced;b->obstruction=obstruction;b->room=room;
++                b->source = source;
++                b->pan = pan;
++                b->spatial = source.enabled;
++                b->obstruction = obstruction;
++                b->room = room;
++                tsfp_audio_source_update(i, &source);
++                /* Let moving objects change the gain of already queued PCM. */
++                if (b->fed) {
++                    int32_t level = buffer_level(b, NULL);
++                    if (level != b->level && recomp_audio_output_set_volume(i, level))
++                        b->level = level;
++                }
+                 recomp_audio_output_set_spatial(i,pan,b->spatial);
+                 recomp_audio_output_set_acoustics(i,obstruction,room);
+             }
+         }
+         unlock();
+-        extern void hle_dsound_stream_spatial(uint32_t,float,int);
+-        hle_dsound_stream_spatial(settings,pan,mode<2 && enhanced);
++        extern void hle_dsound_stream_spatial(uint32_t, float, const TsfpAudioSource *);
++        hle_dsound_stream_spatial(settings, pan, &source);
+         extern void hle_dsound_stream_acoustics(uint32_t,float,float,int);
+         hle_dsound_stream_acoustics(settings,obstruction,room,0);
+     }
+--- a/src/hle/hle_dsound_stream.c
++++ b/src/hle/hle_dsound_stream.c
+@@ -52,6 +52,7 @@
+ #include "hle.h"
+ #include "xbox_adpcm.h"
+ #include "audio_output.h"
++#include "spatial_audio.h"
+ 
+ /* kernel_bridge.c: the dispatch table, for the completion callback. */
+ typedef void (*recomp_func_t)(void);
+@@ -105,6 +106,7 @@
+     uint32_t callback, context;      /* LPFNXMEDIAOBJECTCALLBACK, its context */
+     int      output;                 /* the host can play this format */
+     int32_t  volume;
++    TsfpAudioSource source;
+     float pan;
+     int spatial;
+     float obstruction,room;
+@@ -512,6 +514,7 @@
+           * stepping over the refusal would delete that sound from the stream
+           * and leave everything after it late by its length. */
+         s->level = stream_level(s);
++        tsfp_audio_source_update(slot_of(s), &s->source);
+         recomp_audio_output_set_spatial(slot_of(s),s->pan,s->spatial);
+         recomp_audio_output_set_acoustics(slot_of(s),s->obstruction,s->room);
+         recomp_audio_output_set_ambience(slot_of(s),s->ambience);
+@@ -552,14 +555,17 @@
+     }
+ }
+ 
+-void hle_dsound_stream_spatial(uint32_t settings,float pan,int enabled)
++void hle_dsound_stream_spatial(uint32_t settings, float pan, const TsfpAudioSource *source)
+ {
+     lock();
+     for(unsigned i=0;i<MAX_STREAMS;i++) {
+         Stream *s=&g_streams[i];
+         if(s->object && guest_readable(s->object+0x14u,4u) && HLE_MEM32(s->object+0x14u)==settings) {
+-            s->pan=pan;s->spatial=enabled;
+-            recomp_audio_output_set_spatial(slot_of(s),pan,enabled);
++            s->source = *source;
++            s->pan = pan;
++            s->spatial = source->enabled;
++            tsfp_audio_source_update(slot_of(s), source);
++            recomp_audio_output_set_spatial(slot_of(s), pan, s->spatial);
+         }
+     }
+     unlock();

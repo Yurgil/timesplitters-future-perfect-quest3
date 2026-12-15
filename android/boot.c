@@ -152,6 +152,7 @@ int tsfp_android_main(int argc, char **argv)
         return 1;
     }
     setenv("RECOMP_GAME_DIR", argv[1], 1);
+    setenv("RECOMP_ENHANCED_AUDIO", "1", 0);
     setenv("RECOMP_SAVE_DIR", argv[2], 1);
     setenv("TMPDIR", argv[3], 1);
     setenv("XDG_CONFIG_HOME", argv[3], 1);

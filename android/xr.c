@@ -18,6 +18,7 @@
 #include "scope_controls.h"
 #include "stereo_backend.h"
 #include "stereo_math.h"
+#include "spatial_audio.h"
 #include "stereo_probe.h"
 
 #include <math.h>
@@ -817,6 +818,8 @@ static void poll_events(void)
         if (event.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
             const XrEventDataSessionStateChanged *change = (const XrEventDataSessionStateChanged *)&event;
             xr.state = change->state;
+            if (xr.state != XR_SESSION_STATE_FOCUSED)
+                tsfp_audio_listener(NULL);
             fprintf(stderr, "[XR] Session state %d\n", xr.state);
             if (xr.state == XR_SESSION_STATE_READY) {
                 if (xr.projection_restart) {
@@ -864,10 +867,12 @@ static void poll_events(void)
                     stereo_diagnostic.frame + 1u, xr.world_scene, change->referenceSpaceType, applies);
 #endif
             if (applies) {
+                tsfp_audio_listener(NULL);
                 xr.positioned = 0;
                 tsfp_projection_forget_geometry();
             }
         } else if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
+            tsfp_audio_listener(NULL);
             xr.running = 0;
         }
         event = (XrEventDataBuffer){ .type = XR_TYPE_EVENT_DATA_BUFFER };
@@ -905,6 +910,34 @@ static void update_world_scene(int scene)
     stereo_diagnostic.missed = 0;
 #endif
     tsfp_projection_forget_geometry();
+}
+
+/* Audio follows the predicted head pose even if no swapchain image is
+ * available. A skipped draw or a cached stereo pair is not tracking loss. */
+static void update_audio_listener(void)
+{
+    if (xr.state != XR_SESSION_STATE_FOCUSED || xr.world_scene < 0 ||
+        !xr.positioned || !geometry_requested || geometry_disabled) {
+        tsfp_audio_listener(NULL);
+        return;
+    }
+
+    XrView centre = { .type = XR_TYPE_VIEW };
+    if (xr.eyes_valid) {
+        centre.pose = (XrPosef){head_orientation(), head_position()};
+    } else {
+        /* VIEW can still supply head orientation when stereo views lack
+         * valid positions or the compositor has skipped rendering. */
+        XrSpaceLocation location = { .type = XR_TYPE_SPACE_LOCATION };
+        if (XR_FAILED(xrLocateSpace(xr.view, xr.local, xr.frame.predictedDisplayTime, &location)) ||
+            !(location.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT))
+            return; /* The mixer bounds the lifetime of the previous pose. */
+        centre.pose.orientation = location.pose.orientation;
+        centre.pose.position = (location.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)
+            ? location.pose.position : xr.anchor.position;
+    }
+    XrMatrix4x4f head = tsfp_eye_from_anchor(&xr.anchor, &centre);
+    tsfp_audio_listener(head.m);
 }
 
 /* Called under frame_lock. The world camera and present share this frame
@@ -957,6 +990,7 @@ static int open_frame(int early)
         if (xr.eyes_valid)
             xr.pose_ticks = SDL_GetTicksNS();
     }
+    update_audio_listener();
     float game_projection[16];
     sync_controls(xr.world_scene >= 0 && tsfp_stereo_world_projection(game_projection));
     return 1;
@@ -1541,6 +1575,7 @@ void tsfp_xr_destroy(void)
 {
     atomic_store_explicit(&scene_thread, 0, memory_order_relaxed);
     pthread_mutex_lock(&frame_lock);
+    tsfp_audio_listener(NULL);
     if (xr.frame_open) {
         XrFrameEndInfo end = { .type = XR_TYPE_FRAME_END_INFO,
             .displayTime = xr.frame.predictedDisplayTime,

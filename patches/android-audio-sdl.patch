@@ -1,0 +1,98 @@
+--- a/src/native/audio_sdl.c
++++ b/src/native/audio_sdl.c
+@@ -1,6 +1,7 @@
+ /* SDL3 output for HLE PCM on macOS. Guest timing retains its wall-clock fallback:
+  * SDL's queued-byte count is not a hardware playback cursor. */
+ #include "audio_output.h"
++#include "spatial_mixer.h"
+ #include "gameplay/pc_spatial_audio.h"
+ #include "gameplay/pc_acoustic_dsp.h"
+ #include <SDL3/SDL.h>
+@@ -13,6 +14,7 @@
+ #define SLOT_COUNT (RECOMP_AUDIO_SLOT_MOVIE + 1)
+ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+ static SDL_AudioDeviceID device;
++static bool spatial_mixer;
+ static int initialized, stopped, audio_initialized;
+ static uint64_t retry_ms;
+ static int discontinuity[SLOT_COUNT];
+@@ -67,6 +69,10 @@
+         if (!audio_initialized) audio_initialized = SDL_InitSubSystem(SDL_INIT_AUDIO);
+         if (audio_initialized)
+             device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
++        if (device) {
++            spatial_mixer = tsfp_audio_start(device);
++            fprintf(stderr, "[XR-AUDIO] %s\n", spatial_mixer ? "binaural mixer active" : "using stereo fallback");
++        }
+         if (device) health.opens++; else health.device_failed++;
+         retry_ms = SDL_GetTicks() + RECOMP_AUDIO_RETRY_MS;
+         fprintf(stderr, "[NATIVE-AUDIO] %s\n", device ? "SDL output opened" : "output unavailable; retry pending");
+@@ -74,12 +80,18 @@
+     pthread_mutex_unlock(&lock);
+ }
+ 
++static void destroy_stream(uint32_t slot)
++{
++    tsfp_audio_detach(slot);
++    SDL_DestroyAudioStream(voices[slot].stream);
++    voices[slot].stream = NULL;
++}
++
+ /* Called with lock held; a stream failure does not tear down other voices. */
+ static void fail_voice(uint32_t slot)
+ {
+     health.voice_failed++;
+-    SDL_DestroyAudioStream(voices[slot].stream);
+-    voices[slot].stream = NULL;
++    destroy_stream(slot);
+     voices[slot].flushed = 0;
+     voices[slot].retry_ms = SDL_GetTicks() + RECOMP_AUDIO_RETRY_MS;
+     discontinuity[slot] = 1;
+@@ -89,8 +101,7 @@
+ {
+     if (slot >= SLOT_COUNT) return;
+     pthread_mutex_lock(&lock);
+-    SDL_DestroyAudioStream(voices[slot].stream);
+-    voices[slot].stream = NULL;
++    destroy_stream(slot);
+     voices[slot].retry_ms = 0;
+     voices[slot].flushed = 0;
+     discontinuity[slot] = 0;
+@@ -104,7 +115,7 @@
+     pthread_mutex_lock(&lock);
+     if (stopped) { pthread_mutex_unlock(&lock); return; }
+     for (unsigned i = 0; i < SLOT_COUNT; i++) {
+-        SDL_DestroyAudioStream(voices[i].stream); voices[i].stream = NULL;
++        destroy_stream(i);
+     }
+     if (device) SDL_CloseAudioDevice(device);
+     device = 0;
+@@ -126,9 +137,11 @@
+     int ok = 0;
+     if (!device) { health.unavailable++; discontinuity[slot] = 1; goto done; }
+     uint32_t input_channels=channels;
+-    if(channels==1 || spatial[slot].enabled) {
++    bool live = spatial_mixer && slot < RECOMP_AUDIO_SLOT_MOVIE;
++    bool pan_input = !live && spatial[slot].enabled;
++    if(channels==1 || pan_input) {
+         float gains[2]={1,1};
+-        if(spatial[slot].enabled)recomp_spatial_gains(spatial[slot].pan,&gains[0],&gains[1]);
++        if(pan_input)recomp_spatial_gains(spatial[slot].pan,&gains[0],&gains[1]);
+         uint32_t frames=bytes/(input_channels*(bits/8));
+         for(uint32_t frame=0;frame<frames;frame++)for(unsigned ch=0;ch<2;ch++) {
+             uint32_t source=(frame*input_channels+(input_channels==1?0:ch))*(bits/8);
+@@ -145,12 +158,12 @@
+                           .channels = (int)channels, .freq = (int)rate };
+     if (voices[slot].stream && (voices[slot].spec.format != spec.format ||
+         voices[slot].spec.channels != spec.channels || voices[slot].spec.freq != spec.freq)) {
+-        SDL_DestroyAudioStream(voices[slot].stream); voices[slot].stream = NULL;
++        destroy_stream(slot);
+     }
+     if (!voices[slot].stream) {
+         if (SDL_GetTicks() < voices[slot].retry_ms) { health.retry_wait++; goto done; }
+         SDL_AudioStream *s = SDL_CreateAudioStream(&spec, NULL);
+-        if (!s || !SDL_BindAudioStream(device, s)) {
++        if (!s || !(live ? tsfp_audio_attach(slot, s) : SDL_BindAudioStream(device, s))) {
+             health.voice_failed++;
+             SDL_DestroyAudioStream(s);
+             voices[slot].retry_ms = SDL_GetTicks() + RECOMP_AUDIO_RETRY_MS;

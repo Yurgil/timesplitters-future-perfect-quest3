@@ -1961,7 +1961,7 @@ int tsfp_stereo_uplink_visual(TsfpUplinkVisual *visual)
 
 void tsfp_stereo_flash_position(uint32_t record, uint32_t output, int shot_effect)
 {
-    if (!tsfp_xr_world_active())
+    if (!shot_effect && !tsfp_xr_world_active())
         return;
     tsfp_guest_vm vm;
     xbox_GetGuestVirtualMemory(&vm);
@@ -1984,11 +1984,22 @@ void tsfp_stereo_flash_position(uint32_t record, uint32_t output, int shot_effec
         if (held_id != UINT32_MAX)
             weapon_id = held_id;
     }
-    const int has_weapon_particles = tsfp_weapon_profile(weapon_id) != NULL;
-    XrVector3f camera_muzzle, camera_direction;
-    if (!(has_weapon_particles || (!shot_effect && tsfp_stereo_weapon_projection())) ||
-        camera_shot_bore(&vm, player, (unsigned)slot, weapon_id, &camera_muzzle, &camera_direction) < 0)
-        return;
+    const TsfpWeaponProfile *profile = tsfp_weapon_profile(weapon_id);
+    XrVector3f camera_position;
+    if (shot_effect && profile && profile->mount == TSFP_WEAPON_GUN) {
+        /* 1C0EC0 and 1BC470 build a temporary point for the sound
+         * dispatcher. Sample the firing palm now, even between draws.
+         * The slot identifies the controller, never the stereo channel. */
+        XrMatrix4x4f target;
+        if (!tracked_weapon_target(weapon_id, kept.slot_hand[slot], story_weapon_scene(&vm), &target))
+            return;
+        XrMatrix4x4f_TransformVector3f(&camera_position, &target, &profile->grip);
+    } else {
+        XrVector3f direction;
+        if (!(profile || (!shot_effect && tsfp_stereo_weapon_projection())) ||
+            camera_shot_bore(&vm, player, (unsigned)slot, weapon_id, &camera_position, &direction) < 0)
+            return;
+    }
     XrMatrix4x4f view, inverse;
     if (!read_camera_view(&vm, player, &view))
         return;
@@ -1996,9 +2007,10 @@ void tsfp_stereo_flash_position(uint32_t record, uint32_t output, int shot_effec
     if (!position)
         return;
     XrMatrix4x4f_Invert(&inverse, &view);
-    XrVector3f muzzle, direction;
-    tsfp_weapon_world_bore(&inverse, camera_muzzle, camera_direction, &muzzle, &direction);
-    memcpy(position, &muzzle, sizeof muzzle);
+    XrVector3f world_position;
+    XrMatrix4x4f_TransformVector3f(&world_position, &inverse, &camera_position);
+    if (isfinite(world_position.x) && isfinite(world_position.y) && isfinite(world_position.z))
+        memcpy(position, &world_position, sizeof world_position);
 }
 
 #ifndef TSFP_RELEASE

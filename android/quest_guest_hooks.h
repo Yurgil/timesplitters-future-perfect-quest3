@@ -84,6 +84,9 @@ static inline __attribute__((always_inline)) TsfpGuestCallee tsfp_quest_guest_ca
     case 0x001B86A2u:
     case 0x001B8723u:
     case 0x001B87C3u: return tsfp_quest_muzzle_flash_position;
+    /* The game repositions the active voice (hand + 0x100) at 1C3204.
+     * Use the same tracked source for the update and both start paths. */
+    case 0x001C31F3u:
     case 0x001BC470u:
     case 0x001C0EC0u: return tsfp_quest_shot_effect_position;
     case 0x0011219Au: return tsfp_quest_weapon_particles;
