@@ -100,6 +100,7 @@ runtime_followups=(
     android-xr-matte-fallback.patch
     android-xr-mag-charger-resolution.patch
     android-xr-weapon-effect-logging.patch
+    android-xr-hud.patch
 )
 # Check the newest matching patch first because later patches can change
 # context needed to reverse-check an earlier one.

@@ -2,17 +2,16 @@
 
 An experimental standalone VR port of the original US Xbox game. The game code is statically recompiled to ARM64 and runs directly on Quest 3 with Vulkan and OpenXR.
 
-## Latest alpha: 0.3.110-xr
+## Latest alpha — 0.3.111-xr
 
-This update adds tracked left-hand grenade throws and a stereo trajectory preview,
-updates tank, Battle Mech and final-cockpit controls and reticles, and fixes
-Catacombs minecart turning, passenger-body rendering and tracked weapon firing.
-See the controls below for grenade throws, vehicle aiming and leaving seats.
+This update fixes stereo HUD rendering in Arcade and the campaign camera inset.
+It adds head-tracked spatial audio, tracked optics for the Pistol 9mm and LX-18,
+and first-person melee with controller swings. Weapon alignment has been
+updated in both hands, and dual-wield shot audio follows the hand that fired.
 
-Host tests and APK checks passed. The final 0.3.110 APK has not been tested on
-Quest 3; targeted confirmation is still needed for the latest Plasma Grenade
-fix, reticle alignment and complete vehicle sequences. A full campaign playthrough,
-every Arcade mode, sustained frame rate and thermal behavior remain unestablished.
+Host tests and release APK checks passed. The HUD fix and Arcade dual-wield
+audio were confirmed in separate Quest 3 test builds. Final APK gameplay,
+motion-controlled melee, and sustained performance still need headset checks.
 
 Quest 3 is the testing target. Quest 2 and Quest 3S compatibility is unverified;
 a Quest 2 user reported a black screen after selecting Play.
@@ -89,7 +88,9 @@ Android accepts in-place updates signed by the same key. Back up your profile be
 | Right stick up/down | On foot: next/previous weapon, one step per flick. In supported vehicles: vertical aiming. |
 | Tracked controllers | Aim held weapons |
 | Right stick click | Toggle tracked scope aim. A pistol lens is only visible with its optic fitted. |
-| Right trigger | Fire the held weapon (Xbox RT) |
+| Swing a held gun through a nearby opponent | Use the game's melee attack. Either hand works when dual wielding. |
+| Swing the baseball bat through a nearby opponent | Use the game's bat attack. Slow the hand between swings. |
+| Right trigger | Fire the held weapon (Xbox RT). Disabled for the baseball bat in immersive play. |
 | Left trigger | On foot: hold to ready a grenade and show its trajectory; release to throw (Xbox LT) |
 | Right **B** | Reload (Xbox **X**) |
 | Left **X** | Change grenade type. With a lens open, step down on rifles or cycle zoom on pistols. |

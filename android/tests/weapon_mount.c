@@ -257,67 +257,32 @@ static void check_scope_controls(void)
 
 static void check_pose(unsigned id, const TsfpWeaponProfile *profile, unsigned hand, int story_scene, XrQuaternionf aim)
 {
-    const XrVector3f wrist = {hand ? .28f : -.28f, -.35f, -.51f};
+    const XrVector3f palm = {hand ? .28f : -.28f, -.35f, -.51f};
     XrMatrix4x4f target;
-    assert(tsfp_weapon_target(id, hand, story_scene, wrist, aim, &target));
+    assert(tsfp_weapon_target(id, story_scene, palm, aim, &target));
     const int story = story_scene != TSFP_WEAPON_NO_STORY;
     const int u_genix = story_scene == TSFP_SCENE_BREAKING_AND_ENTERING || story_scene == TSFP_SCENE_U_GENIX;
     XrVector3f forward, top;
     XrQuaternionf_RotateVector3f(&forward, &aim, &(XrVector3f){0,0,-1});
     XrQuaternionf_RotateVector3f(&top, &aim, &(XrVector3f){0,-1,0});
-    XrVector3f grip = profile->grip;
-    if (id == TSFP_WEAPON_SCIFI_HANDGUN && hand == TSFP_AVATAR_LEFT)
-        grip.x = -grip.x;
+    const XrVector3f grip = profile->grip;
     const XrVector3f anchor = transformed(&target, grip);
-    const XrVector3f from_wrist = difference(anchor, wrist);
-    XrVector3f expected_offset;
-    /* Camera-space offsets for the neutral aim pose (+X left, +Y down). */
-    XrVector3f neutral_offset = {0, 0, -.045f};
+    /* Expected tsfp-grip-v1 positions, independent of the mount table. */
+    XrVector3f shift = {0}, expected;
     switch (id) {
-    case 0:  neutral_offset = (XrVector3f){.030f,  .050f, -.065f}; break;
-    case 9:  neutral_offset = (XrVector3f){.030f, -.020f, -.045f}; break;
-    case 12: neutral_offset = (XrVector3f){.030f,  .010f, -.125f}; break;
-    case 31: neutral_offset = (XrVector3f){.030f,  .040f, -.095f}; break;
+    case 14: shift = (XrVector3f){0,.047f,.030f}; break;
+    case 18: shift = (XrVector3f){0,-.024f,0}; break;
+    case 32: shift = (XrVector3f){0,.013f,.059f}; break;
+    case 38: shift = (XrVector3f){0,0,.013f}; break;
     }
-    if (story) {
-        switch (id) {
-        case 3:  neutral_offset = (XrVector3f){.030f,  .030f, -.030f}; break;
-        case 4:  neutral_offset = (XrVector3f){.030f,  0,     -.090f}; break;
-        case 9:  neutral_offset = (XrVector3f){.030f,  0,     -.130f}; break;
-        case 10: neutral_offset = (XrVector3f){.030f, -.060f, -.060f}; break;
-        case 12: neutral_offset = (XrVector3f){.030f,  0,     -.040f}; break;
-        case 32: neutral_offset = (XrVector3f){.030f,  0,     -.050f}; break;
-        }
+    XrQuaternionf_RotateVector3f(&expected, &aim, &shift);
+    near(difference(anchor, palm), expected);
+    if (id == 18 || id == 33) {
+        const float s = id == 18 ? -.21643961f : -.30901699f;
+        const float c = id == 18 ? .97629601f : .95105652f;
+        XrQuaternionf_RotateVector3f(&forward, &aim, &(XrVector3f){0,-s,-c});
+        XrQuaternionf_RotateVector3f(&top, &aim, &(XrVector3f){0,-c,s});
     }
-    if (story_scene == TSFP_SCENE_SCOTLAND && id == 30)
-        neutral_offset = (XrVector3f){.020f, 0, -.105f};
-    if (story_scene == TSFP_SCENE_RUSSIAN_CONNECTION && id == 9)
-        neutral_offset = (XrVector3f){.060f, 0, -.180f};
-    if (story_scene == TSFP_SCENE_RUSSIAN_CONNECTION && id == 31)
-        neutral_offset = (XrVector3f){.030f, .040f, -.175f};
-    if ((story_scene == TSFP_SCENE_MANSION || story_scene == TSFP_SCENE_CATACOMBS) &&
-        id == TSFP_WEAPON_DOUBLE_BARREL)
-        neutral_offset = (XrVector3f){.030f, 0, -.110f};
-    if (story_scene == TSFP_SCENE_CATACOMBS && id == TSFP_WEAPON_HARPOON)
-        neutral_offset = (XrVector3f){0, 0, -.225f};
-    if (story_scene == TSFP_SCENE_BREAKING_AND_ENTERING) {
-        switch (id) {
-        case TSFP_WEAPON_LX18: neutral_offset = (XrVector3f){.040f, .060f, -.045f}; break;
-        case TSFP_WEAPON_MAG_CHARGER: neutral_offset = (XrVector3f){.030f, -.020f, -.145f}; break;
-        }
-    }
-    if (u_genix && id == TSFP_WEAPON_SBP500)
-        neutral_offset = (XrVector3f){0, -.070f, -.015f};
-    if (u_genix && id == TSFP_WEAPON_DISPERSION_GUN)
-        neutral_offset = (XrVector3f){.030f, .070f, -.085f};
-    if (story_scene == TSFP_SCENE_U_GENIX && id == TSFP_WEAPON_INJECTOR)
-        neutral_offset = (XrVector3f){.030f, 0, -.075f};
-    if (story_scene == TSFP_SCENE_MANSION && id == 10)
-        neutral_offset = (XrVector3f){.030f, -.150f, -.160f};
-    if (story_scene == TSFP_SCENE_MANSION && id == 33)
-        neutral_offset = (XrVector3f){.030f, 0, -.095f};
-    XrQuaternionf_RotateVector3f(&expected_offset, &aim, &neutral_offset);
-    near(from_wrist, expected_offset);
 
     const XrVector3f origin = tsfp_matrix_position(&target);
     XrVector3f model_forward = difference(transformed(&target, profile->forward), origin);
@@ -445,7 +410,7 @@ static void check_effect_pose(unsigned id, XrVector3f local_point)
     XrMatrix4x4f guest_pose, controller_pose, effect_move, lens, packed_lens, from_clip, reprojection;
     XrMatrix4x4f_CreateTranslationRotationScale(&guest_pose, &(XrVector3f){.12f,-.10f,-.30f},
                                               &(XrQuaternionf){0,1,0,0}, &(XrVector3f){1,1,1});
-    assert(tsfp_weapon_target(id, TSFP_AVATAR_RIGHT, 1, (XrVector3f){.25f,-.38f,-.45f},
+    assert(tsfp_weapon_target(id, 1, (XrVector3f){.25f,-.38f,-.45f},
                               (XrQuaternionf){.5f,.5f,.5f,.5f}, &controller_pose));
     assert(tsfp_weapon_correction(&guest_pose, &controller_pose, &effect_move));
 
@@ -512,7 +477,7 @@ static void check_spawned_muzzle_particles(void)
     for (unsigned i = 0; i < sizeof yaw / sizeof yaw[0]; ++i) {
         const XrQuaternionf aim = {0, sinf(yaw[i]), 0, cosf(yaw[i])};
         XrMatrix4x4f target;
-        assert(tsfp_weapon_target(12, TSFP_AVATAR_RIGHT, 1, (XrVector3f){.25f,-.38f,-.45f}, aim, &target));
+        assert(tsfp_weapon_target(12, 1, (XrVector3f){.25f,-.38f,-.45f}, aim, &target));
         const XrVector3f model_muzzle = transformed(&target, rifle->muzzle);
         XrVector3f shot_origin, shot_direction, world_origin, world_direction;
         tsfp_weapon_bore(rifle, &target, &shot_origin, &shot_direction);
@@ -559,11 +524,6 @@ int main(int argc, char **argv)
     assert(tsfp_weapon_hand(TSFP_WEAPON_MAIN_SLOT, 1) == TSFP_AVATAR_RIGHT);
     assert(tsfp_weapon_hand(TSFP_WEAPON_OFF_SLOT, 0) == TSFP_AVATAR_RIGHT);
     assert(tsfp_weapon_hand(TSFP_WEAPON_OFF_SLOT, 1) == TSFP_AVATAR_LEFT);
-    XrMatrix4x4f kruger_root, kruger_target;
-    XrMatrix4x4f_CreateTranslation(&kruger_root, .33f, -.31f, -.48f);
-    tsfp_kruger_target(&kruger_root, &kruger_target);
-    near(tsfp_matrix_position(&kruger_target), (XrVector3f){.33f,-.345f,-.661f});
-
     unsigned passed = 0;
     for (unsigned id = 0; id < sizeof tsfp_weapon_profiles / sizeof tsfp_weapon_profiles[0]; ++id) {
         const TsfpWeaponProfile *profile = tsfp_weapon_profile(id);

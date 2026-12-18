@@ -58,6 +58,30 @@ static void flush_guest_draws(void)
     g_status_flags = flags;
 }
 
+/* These three calls read pressed edges, then immediately test just one
+ * binding. ESI is the player hand record in all three callers. */
+void tsfp_quest_melee_pressed(void)
+{
+    sub_000427B0();
+    g_eax = tsfp_stereo_melee_pressed(g_esi, 0, g_eax);
+}
+
+void tsfp_quest_bat_pressed(void)
+{
+    sub_000427B0();
+    g_eax = tsfp_stereo_melee_pressed(g_esi, 1, g_eax);
+}
+
+void tsfp_quest_melee_target(void)
+{
+    /* 1BD020 has already excluded the player, dead and ineligible actors.
+     * EDI holds the attacking hand, ESI points at the current actor's aim point. */
+    if (!tsfp_stereo_melee_target(g_edi, MEM32(g_esp + 4u), g_esi, sub_001B81B0)) {
+        g_eax = 0;
+        g_esp += sizeof(uint32_t);
+    }
+}
+
 void tsfp_quest_projectile(void)
 {
 #ifndef TSFP_RELEASE
@@ -258,12 +282,12 @@ void tsfp_quest_alternate_reticle(void)
 
 static void draw_hud(void (*draw)(void))
 {
-    if (!tsfp_xr_world_active()) {
+    if (!tsfp_xr_world_active() || tsfp_stereo_hud_draw()) {
         draw();
         return;
     }
-    /* The banner queues glyphs in the guest sprite batch. Submit them
-     * before restoring the world eye transform. */
+    /* Sprites and glyphs can stay queued after their guest draw returns.
+     * Flush at both edges of the outermost HUD pass. */
     flush_guest_draws();
     tsfp_stereo_overlay(1);
     draw();
@@ -276,10 +300,19 @@ void tsfp_quest_hud(void)
     draw_hud(sub_0014FF20);
 }
 
-void tsfp_quest_objective_notice(void)
+void tsfp_quest_camera_inset(void)
 {
-    /* 14AAE0 draws objective banners from the type-6 notice queue. */
-    draw_hud(sub_0014AAE0);
+    /* C9DE0 composites the border and camera texture after the per-view HUD.
+     * The earlier C9CE0 pass builds the 256x256 source in guest coordinates. */
+    draw_hud(sub_000C9DE0);
+}
+
+void tsfp_quest_shared_hud(void)
+{
+    /* Both frame paths run 14D480 after the per-view HUD. It dispatches
+     * mode widgets (13F410), notices (14AAE0) and tail-calls either the
+     * chapter title (13FC50) or the challenge records panel (13FF70). */
+    draw_hud(sub_0014D480);
 }
 
 void tsfp_quest_chapter_title(void (*draw)(void))

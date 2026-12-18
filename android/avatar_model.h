@@ -11,6 +11,7 @@ enum {
     TSFP_XBR_CHILD = 0x4b,
     TSFP_XBR_NEXT = 0x4c,
     TSFP_XBR_NODE_DRAW_MASK = 0x5c,
+    TSFP_XBR_BOUNDS = 0x90,
     TSFP_XBR_MODEL_DRAW_FLAGS = 0x30,
     TSFP_XBR_NO_NODE = 0xff,
     TSFP_XBR_MAX_AVATAR_NODES = 96
@@ -22,6 +23,7 @@ enum { TSFP_ARM_UPPER, TSFP_ARM_ELBOW_JOINT, TSFP_ARM_FOREARM,
 
 typedef struct {
     uint8_t matrix[TSFP_ARM_MATRICES];
+    uint8_t hand_node;
 } TsfpAvatarArm;
 
 static inline const uint8_t *tsfp_avatar_node(const uint8_t *nodes, unsigned node)
@@ -94,6 +96,8 @@ static inline int tsfp_avatar_arm(const uint8_t *nodes, unsigned count, unsigned
             if (segment) {
                 const unsigned slot = segments[segment - 1];
                 arm->matrix[slot] = matrix;
+                if (slot == TSFP_ARM_HAND)
+                    arm->hand_node = node;
                 if (segment >= 2)
                     arm->matrix[slot - 1] = connector;
             }

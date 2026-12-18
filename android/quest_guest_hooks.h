@@ -3,6 +3,9 @@
 
 #include "pc_native_numeric.h"
 
+void tsfp_quest_melee_pressed(void);
+void tsfp_quest_bat_pressed(void);
+void tsfp_quest_melee_target(void);
 void tsfp_quest_projectile(void);
 void tsfp_quest_grenade_constructor(void);
 void tsfp_quest_cart_actor_projectile(void);
@@ -18,7 +21,8 @@ void tsfp_quest_turret_look(void);
 void tsfp_quest_vehicle_update(void);
 void tsfp_quest_cart_visible(void);
 void tsfp_quest_hud(void);
-void tsfp_quest_objective_notice(void);
+void tsfp_quest_camera_inset(void);
+void tsfp_quest_shared_hud(void);
 void tsfp_quest_screen_effects(void);
 void tsfp_quest_story_screen_effects(void);
 void tsfp_quest_world_screen_effects(void);
@@ -69,6 +73,10 @@ static inline __attribute__((always_inline)) TsfpGuestCallee tsfp_quest_guest_ca
         if (tsfp_quest_catacombs_scene())
             return tsfp_quest_cart_visible;
         break;
+    case 0x001C1758u:
+    case 0x001C2F28u: return tsfp_quest_melee_pressed;
+    case 0x001C2CF6u: return tsfp_quest_bat_pressed;
+    case 0x001BD169u: return tsfp_quest_melee_target;
     case 0x001C0B97u: return tsfp_quest_projectile;
     case 0x001B79F0u: return tsfp_quest_grenade_constructor;
     case 0x001BC451u:
@@ -96,7 +104,9 @@ static inline __attribute__((always_inline)) TsfpGuestCallee tsfp_quest_guest_ca
     case 0x000D6275u: return tsfp_quest_turret_look;
     case 0x000D648Au: return tsfp_quest_vehicle_update;
     case 0x001CE9D1u: return tsfp_quest_hud;
-    case 0x0014D655u: return tsfp_quest_objective_notice;
+    case 0x0003C858u: return tsfp_quest_camera_inset;
+    case 0x001CF35Du:
+    case 0x001CF51Eu: return tsfp_quest_shared_hud;
     case 0x001CED85u:
     case 0x001CEF14u: return tsfp_quest_screen_effects;
     case 0x001CED8Au: return tsfp_quest_story_screen_effects;

@@ -74,7 +74,7 @@ static struct {
     XrPath hands[HANDS];
     XrSpace touch_space[TOUCH_POSES][HANDS];
     XrPosef touch_pose[TOUCH_POSES][HANDS];
-    unsigned touch_valid;
+    unsigned touch_valid, touch_tracked;
     TsfpRightStickState right_stick;
     TsfpScopeControls scope;
     int last_snap_degrees;
@@ -699,9 +699,16 @@ static void locate_touch_poses(void)
             if (!xr.touch_space[kind][hand])
                 continue;
             const XrActionStateGetInfo info = action_info(pose_actions[kind], hand);
+            const unsigned bit = 1u << (kind * HANDS + hand);
+            const XrSpaceLocationFlags tracked = valid | XR_SPACE_LOCATION_POSITION_TRACKED_BIT |
+                XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT;
             if (recompvr_locate_action(xr.session, &info, xr.touch_space[kind][hand], xr.local,
-                                      xr.frame.predictedDisplayTime, valid, &xr.touch_pose[kind][hand]))
-                xr.touch_valid |= 1u << (kind * HANDS + hand);
+                                      xr.frame.predictedDisplayTime, tracked, &xr.touch_pose[kind][hand])) {
+                xr.touch_tracked |= bit;
+                xr.touch_valid |= bit;
+            } else if (recompvr_locate_action(xr.session, &info, xr.touch_space[kind][hand], xr.local,
+                                             xr.frame.predictedDisplayTime, valid, &xr.touch_pose[kind][hand]))
+                xr.touch_valid |= bit;
         }
     static unsigned reported;
     if (xr.touch_valid & ~reported) {
@@ -712,6 +719,7 @@ static void locate_touch_poses(void)
 
 static void reset_vr_controls(void)
 {
+    tsfp_stereo_melee_update(0, 0);
     xr.right_stick = (TsfpRightStickState){0};
     xr.scope.requested = 0;
     atomic_store_explicit(&pending_snap, 0, memory_order_relaxed);
@@ -746,7 +754,7 @@ static void sync_controls(int immersive)
     RecompPadState state = {0};
     XrActiveActionSet set = { xr.controls, XR_NULL_PATH };
     XrActionsSyncInfo sync = { .type = XR_TYPE_ACTIONS_SYNC_INFO, .countActiveActionSets = 1, .activeActionSets = &set };
-    xr.touch_valid = 0;
+    xr.touch_valid = xr.touch_tracked = 0;
     if (xr.state != XR_SESSION_STATE_FOCUSED || xrSyncActions(xr.session, &sync) != XR_SUCCESS) {
         reset_vr_controls();
         xr.scope.previous_buttons = UINT32_MAX;
@@ -802,6 +810,13 @@ static void sync_controls(int immersive)
         (state.buttons & RECOMP_PAD_RIGHT_THUMB);
     watch_hand_calibration(calibrating);
     sync_scope_controls(&state, immersive, calibrating);
+    if (immersive) {
+        /* Estimated poses can keep the hands visible through occlusion but
+         * cannot start or finish a strike. A bat never forwards physical RT. */
+        const unsigned tracked = xr.touch_tracked & (xr.touch_tracked >> HANDS);
+        if (tsfp_stereo_melee_update(xr.frame.predictedDisplayTime, calibrating ? 0 : tracked))
+            state.right_trigger = 0;
+    }
     static int logged;
     if (!logged && (state.buttons || state.lx || state.ly || state.rx || state.ry ||
                     state.left_trigger || state.right_trigger)) {
@@ -890,6 +905,7 @@ static void position_screen(void)
         return;
     XrQuaternionf q = location.pose.orientation;
     float yaw = atan2f(2.0f * (q.w * q.y + q.x * q.z), 1.0f - 2.0f * (q.x * q.x + q.y * q.y));
+    tsfp_stereo_melee_update(0, 0);
     xr.anchor = (XrPosef){
         .orientation = { .y = sinf(yaw * 0.5f), .w = cosf(yaw * 0.5f) },
         .position = location.pose.position
@@ -948,6 +964,7 @@ static int open_frame(int early)
         return 1;
     poll_events();
     if (!xr.running) {
+        reset_vr_controls();
         publish_pad((RecompPadState){0}, 0);
         return 0;
     }
@@ -1594,6 +1611,7 @@ void tsfp_xr_destroy(void)
     if (xr.controls) xrDestroyActionSet(xr.controls);
     if (xr.instance) xrDestroyInstance(xr.instance);
     free(xr.images);
+    tsfp_stereo_melee_update(0, 0);
     memset(&xr, 0, sizeof xr);
 #ifndef TSFP_RELEASE
     memset(&stereo_diagnostic, 0, sizeof stereo_diagnostic);

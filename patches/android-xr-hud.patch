@@ -1,0 +1,12 @@
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -4414,6 +4414,9 @@
+             float rows[XR_CLIP_FLOATS] = {0};
+             if (!tsfp_xr_hud_matrices(rows))
+                 return V.xr_identity_constants;
++            /* XYZRHW sprites bypass the normal vertex projection. Use the
++             * same panel as the rest of this HUD batch for that path too. */
++            rows[TSFP_XR_SCREEN_PROJECTION] = 1.0f;
+             v_buffer_update(V.xr_hud_constants, rows);
+             V.xr_hud_uploaded = 1;
+             static int reported;

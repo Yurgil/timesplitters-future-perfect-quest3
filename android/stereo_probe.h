@@ -42,6 +42,9 @@ int tsfp_xr_locate_stereo(XrSession session, XrSpace local, XrTime display_time,
                           XrView eyes[TSFP_XR_EYES]);
 int tsfp_stereo_world_projection(float projection[16]);
 int tsfp_stereo_world_scene(void);
+int tsfp_stereo_melee_update(XrTime time, unsigned tracked);
+uint32_t tsfp_stereo_melee_pressed(uint32_t record, int primary, uint32_t buttons);
+int tsfp_stereo_melee_target(uint32_t record, uint32_t entity, uint32_t point, void (*hit)(void));
 int tsfp_stereo_ghost_camera(TsfpGhostCamera *camera);
 const float *tsfp_stereo_weapon_projection(void);
 void tsfp_stereo_probe_enable(int enabled);

@@ -34,8 +34,9 @@ void xbox_GetGuestVirtualMemory(tsfp_guest_vm *vm)
 int tsfp_xr_hand_pose(unsigned hand, XrPosef *anchor, XrPosef *pose)
 {
     *anchor = (XrPosef){.orientation.w = 1};
-    *pose = (XrPosef){.orientation.w = 1, .position = {.28f, -.35f, -.51f}};
-    return hand == TSFP_AVATAR_RIGHT;
+    *pose = (XrPosef){.orientation = {.5f,.5f,.5f,.5f},
+                      .position = {hand == TSFP_AVATAR_RIGHT ? .28f : -.28f, -.35f, -.51f}};
+    return 1;
 }
 
 int tsfp_xr_touch_tracked(unsigned hand)
@@ -77,6 +78,76 @@ static void check_frame(unsigned mode, int optic_visible, uint32_t buttons, uint
     }
 }
 
+/* The room offset belongs only to the body pass. With and without the
+ * body palette the same profile must land at the same tracked point. */
+static void check_palm_mounts(void)
+{
+    const tsfp_guest_vm vm = {.resolve = resolve};
+    const unsigned modes[] = {0, 4, 14};
+    tsfp_stereo_begin_frame();
+    for (unsigned hand = 0; hand < TSFP_AVATAR_HANDS; ++hand) {
+        const unsigned bit = 1u << hand;
+        kept.hand_hold[hand] = tsfp_avatar_default_hand_hold(hand);
+        kept.hand_hold_valid |= bit;
+        kept.palm[hand] = (XrVector3f){hand ? .13f : .078f, -.012f, hand ? .02f : -.02f};
+        XrPosef anchor, controller;
+        assert(tsfp_xr_hand_pose(hand, &anchor, &controller));
+        avatar.camera_aim[hand] = controller.orientation;
+        XrMatrix4x4f tracked, *bone = &avatar.posed[hand][TSFP_ARM_HAND];
+        XrMatrix4x4f_CreateFromRigidTransform(&tracked, &controller);
+        XrMatrix4x4f_Multiply(bone, &tracked, &kept.hand_hold[hand]);
+        avatar.body_offset = (XrVector3f){.12f, .01f, -.20f};
+        const XrVector3f shift = avatar.body_offset;
+        XrVector3f expected;
+        XrMatrix4x4f_TransformVector3f(&expected, bone, &kept.palm[hand]);
+        XrVector3f local;
+        XrVector3f_Sub(&local, &expected, &shift);
+        XrVector3f pos;
+        XrVector3f_Sub(&pos, &controller.position, &shift);
+        tsfp_matrix_set_position(bone, pos);
+        for (unsigned m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
+            story = modes[m];
+            for (unsigned id = 0; id < 64; ++id) {
+                const TsfpWeaponProfile *p = tsfp_weapon_profile(id);
+                if (!p || p->mount == TSFP_WEAPON_CUFF)
+                    continue;
+                for (unsigned body = 0; body < 2; ++body) {
+                    avatar.posed_hands = avatar.wrist_valid = body ? bit : 0;
+                    XrMatrix4x4f target;
+                    XrVector3f offset, grip, delta;
+                    assert(weapon_target(&vm, id, hand, &target, &offset));
+                    XrMatrix4x4f_TransformVector3f(&grip, &target, &p->grip);
+                    XrVector3f_Sub(&delta, &grip, body ? &local : &expected);
+                    const XrVector3f edit = tsfp_weapon_grip_shift(tsfp_weapon_grip_edit(id), controller.orientation);
+                    XrVector3f_Sub(&delta, &delta, &edit);
+                    assert(XrVector3f_Length(&delta) < .00001f);
+                    assert(offset.x == (body ? avatar.body_offset.x : 0));
+                }
+            }
+        }
+
+        /* A real index offset on a rotated controller must move both
+         * the visible and culled-body mounts by the same amount. */
+        kept.index_offset[hand] = (XrVector3f){.09f, -.032f, hand ? .024f : -.024f};
+        XrVector3f tip, pad;
+        XrVector3f_Add(&tip, &kept.palm[hand], &kept.index_offset[hand]);
+        XrMatrix4x4f_TransformVector3f(&pad, bone, &tip);
+        for (unsigned body = 0; body < 2; ++body) {
+            avatar.posed_hands = avatar.wrist_valid = body ? bit : 0;
+            XrMatrix4x4f target;
+            XrVector3f offset, contact, delta;
+            const XrVector3f point = {0, .012f, .083f}; /* pistol9mm in model space */
+            assert(weapon_target(&vm, TSFP_WEAPON_PISTOL_9MM, hand, &target, &offset));
+            XrMatrix4x4f_TransformVector3f(&contact, &target, &point);
+            XrVector3f_Add(&contact, &contact, &offset);
+            XrVector3f_Sub(&delta, &contact, &shift);
+            XrVector3f_Sub(&delta, &delta, &pad);
+            assert(XrVector3f_Length(&delta) < .00001f);
+        }
+        kept.index_offset[hand] = (XrVector3f){0};
+    }
+}
+
 int main(void)
 {
     put(PLAYER + 0x114u, 2); /* First-person gameplay, after Tipper hands over the pistol. */
@@ -107,5 +178,6 @@ int main(void)
     check_frame(1, 0, 0, 0, 0); /* Mode is selected but equip animation is not finished. */
     check_frame(1, 1, 0, 0, 1); /* Refitted without pressing R3 again. */
     check_frame(1, 1, aim, 0, 0);
+    check_palm_mounts();
     return 0;
 }

@@ -36,7 +36,8 @@ target_include_directories(tsfp_guest PRIVATE
 option(TSFP_BUILD_RUNTIME "Build the Android boot runtime" ON)
 option(TSFP_RELEASE "Disable Quest diagnostic instrumentation" OFF)
 if(TSFP_BUILD_RUNTIME)
-    set_property(SOURCE "${TITLE}/recomp/gen/recomp_0002.c" "${TITLE}/recomp/gen/recomp_0003.c" "${TITLE}/recomp/gen/recomp_0004.c"
+    set_property(SOURCE "${TITLE}/recomp/gen/recomp_0000.c" "${TITLE}/recomp/gen/recomp_0002.c"
+        "${TITLE}/recomp/gen/recomp_0003.c" "${TITLE}/recomp/gen/recomp_0004.c"
         "${TITLE}/recomp/gen/recomp_0005.c" "${TITLE}/recomp/gen/recomp_0009.c" APPEND PROPERTY COMPILE_OPTIONS
         -include "${CMAKE_CURRENT_SOURCE_DIR}/quest_guest_hooks.h")
     if(NOT TSFP_RELEASE)

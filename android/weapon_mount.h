@@ -37,6 +37,7 @@ enum {
     TSFP_WEAPON_SOVIET_RIFLE = 12,
     TSFP_WEAPON_SCIFI_HANDGUN = 14,
     TSFP_WEAPON_FUTURE_SNIPER = 17,
+    TSFP_WEAPON_GHOST_GUN = 18,
     TSFP_WEAPON_PLASMA_MACHINE_GUN = 19,
     TSFP_WEAPON_MAG_CHARGER = 20,
     TSFP_WEAPON_K_SMG = 30,
@@ -51,47 +52,47 @@ enum {
  * rifle convention is not shared across assets. Empty entries are unarmed
  * or use a scripted prop rather than a standard weapon model. */
 static const TsfpWeaponProfile tsfp_weapon_profiles[] = {
-    [TSFP_WEAPON_PISTOL_9MM] = { "pistol9mm_anim", 1, TSFP_WEAPON_GUN, {0,-.080f,-.035f}, {0,0,1}, {0,1,0}, {0,.060f,.301f} },
-    [1]  = { "luger_anim", 1, TSFP_WEAPON_GUN, {0,-.115f,-.112f}, {0,0,1}, {0,1,0}, {0,.0353f,.2168f} },
-    [TSFP_WEAPON_LX18] = { "glock_anim", 1, TSFP_WEAPON_GUN, {0,-.079f,-.019f}, {0,0,1}, {0,1,0}, {0,.045f,.176f} },
-    [3]  = { "magnum_anim", 1, TSFP_WEAPON_GUN, {0,-.106f,-.043f}, {0,0,1}, {0,1,0}, {0,.059f,.368f} },
-    [4]  = { "flaregun_anim", 1, TSFP_WEAPON_GUN, {0,-.052f,0}, {.886f,-.464f,0}, {0,1,0}, {.407f,-.106f,0} },
-    [5]  = { "assaultshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.099f,-.050f}, {0,0,1}, {0,1,0}, {0,.073f,.994f} },
-    [TSFP_WEAPON_DISPERSION_GUN] = { "futureshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.096f,-.046f}, {0,0,1}, {0,1,0}, {0,.102f,.637f} },
-    [7]  = { "minigun_anim", 1, TSFP_WEAPON_GUN, {-.101f,.090f,-.079f}, {0,0,1}, {0,1,0}, {.006f,.042f,1.181f} },
-    [TSFP_WEAPON_SNIPER_BOLT] = { "sniperbolt_anim", 1, TSFP_WEAPON_GUN, {-.317f,0,-.101f}, {1,0,0}, {0,0,1}, {.6507f,0,0} },
-    [TSFP_WEAPON_SNIPER_RIFLE] = { "sniperrifle_anim", 1, TSFP_WEAPON_GUN, {-.281f,0,-.094f}, {1,0,0}, {0,0,1}, {.6507f,0,0} },
-    [TSFP_WEAPON_FLAMETHROWER] = { "flamethrower_anim", 1, TSFP_WEAPON_GUN, {0,-.042f,-.062f}, {0,0,-1}, {0,-1,0}, {0,.003f,-.835f} },
-    [TSFP_WEAPON_HARPOON] = { "harpoon_anim", 1, TSFP_WEAPON_GUN, {0,-.103f,.086f}, {0,0,1}, {0,1,0}, {0,.070f,.563f} },
-    [12] = { "assaultrifle_anim", 1, TSFP_WEAPON_GUN, {0,-.140f,.093f}, {0,0,1}, {0,1,0}, {0,-.0111f,1.3223f} },
-    [13] = { "electrogun_anim", 1, TSFP_WEAPON_GUN, {0,-.135f,-.025f}, {0,0,1}, {0,1,0}, {0,-.024f,.638f} },
-    [TSFP_WEAPON_SCIFI_HANDGUN] = { "scifihandgun_anim", 1, TSFP_WEAPON_GUN, {-.030f,-.045f,-.068f}, {0,0,1}, {0,1,0}, {0,.0743f,.4822f} },
-    [15] = { "rocketlauncher_anim", 2, TSFP_WEAPON_GUN, {0,-.093f,.023f}, {0,0,1}, {0,1,0}, {0,.089f,.617f} },
-    [16] = { "homingrocketlauncher_anim", 1, TSFP_WEAPON_GUN, {.033f,-.088f,.310f}, {0,0,1}, {0,1,0}, {-.003f,.067f,.526f} },
-    [TSFP_WEAPON_FUTURE_SNIPER] = { "fsniper_anim", 1, TSFP_WEAPON_GUN, {-.035f,-.052f,.025f}, {0,0,1}, {0,1,0}, {0,.0501f,1.1209f} },
-    [18] = { "ghostgun_anim", 1, TSFP_WEAPON_GUN, {.059f,-.141f,-.125f}, {0,0,1}, {0,1,0}, {0,-.022f,.765f} },
-    [TSFP_WEAPON_PLASMA_MACHINE_GUN] = { "plasmamachinegun_anim", 1, TSFP_WEAPON_GUN, {-.030f,-.150f,.061f}, {0,0,1}, {0,1,0}, {0,.043f,.954f} },
-    [TSFP_WEAPON_MAG_CHARGER] = { "magcharger_anim", 1, TSFP_WEAPON_GUN, {0,-.061f,.010f}, {0,0,1}, {0,1,0}, {0,-.007f,.282f} },
-    [21] = { "monkeygun_anim", 1, TSFP_WEAPON_GUN, {0,-.069f,.014f}, {0,0,1}, {0,1,0}, {0,-.007f,.282f} },
-    [22] = { "grenade_cl", 0, TSFP_WEAPON_PROP, {0,.002f,-.010f}, {0,0,1}, {0,1,0}, {0} },
-    [23] = { "grenade_cl", 0, TSFP_WEAPON_PROP, {0,.014f,-.010f}, {0,0,1}, {0,1,0}, {0} },
-    [24] = { "brick_anim", 1, TSFP_WEAPON_PROP, {0,-.025f,.009f}, {1,0,0}, {0,1,0}, {0} },
-    [25] = { "proxmine_anim", 1, TSFP_WEAPON_PROP, {.037f,-.025f,-.012f}, {0,0,1}, {0,1,0}, {0} },
-    [26] = { "timedmine_anim", 1, TSFP_WEAPON_PROP, {0,-.030f,0}, {0,0,1}, {0,1,0}, {0} },
-    [27] = { "detonator_anim", 1, TSFP_WEAPON_PROP, {0,-.011f,.023f}, {0,0,1}, {0,1,0}, {0} },
-    [28] = { "remotemine_anim", 1, TSFP_WEAPON_PROP, {0,-.025f,0}, {0,0,1}, {0,1,0}, {0} },
-    [29] = { "tnt_anim", 1, TSFP_WEAPON_PROP, {.018f,-.041f,0}, {0,0,1}, {0,1,0}, {0} },
-    [TSFP_WEAPON_K_SMG] = { "nemosmg_anim", 1, TSFP_WEAPON_GUN, {0,-.120f,-.023f}, {0,0,1}, {0,1,0}, {0,.041f,.849f} },
-    [TSFP_WEAPON_MACHINE_GUN] = { "machinepistol_anim", 1, TSFP_WEAPON_GUN, {0,-.140f,-.018f}, {0,0,1}, {0,1,0}, {0,.003f,.531f} },
-    [32] = { "doublebarrelshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.080f,-.060f}, {0,0,1}, {0,1,0}, {0,.030f,.590f} },
+    [TSFP_WEAPON_PISTOL_9MM] = { "pistol9mm_anim", 1, TSFP_WEAPON_GUN, {0,-.037f,-.015f}, {0,0,1}, {0,1,0}, {0,.060f,.301f} },
+    [1]  = { "luger_anim", 1, TSFP_WEAPON_GUN, {0,-.084f,-.067f}, {0,0,1}, {0,1,0}, {0,.0353f,.2168f} },
+    [TSFP_WEAPON_LX18] = { "glock_anim", 1, TSFP_WEAPON_GUN, {0,-.043f,-.011f}, {0,0,1}, {0,1,0}, {0,.045f,.176f} },
+    [3]  = { "magnum_anim", 1, TSFP_WEAPON_GUN, {0,-.061f,-.029f}, {0,0,1}, {0,1,0}, {0,.059f,.368f} },
+    [4]  = { "flaregun_anim", 1, TSFP_WEAPON_GUN, {-.030f,-.027f,0}, {.886f,-.464f,0}, {0,1,0}, {.407f,-.106f,0} },
+    [5]  = { "assaultshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.085f,-.019f}, {0,0,1}, {0,1,0}, {0,.073f,.994f} },
+    [TSFP_WEAPON_DISPERSION_GUN] = { "futureshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.067f,-.025f}, {0,0,1}, {0,1,0}, {0,.102f,.637f} },
+    [7]  = { "minigun_anim", 1, TSFP_WEAPON_GUN, {.002f,.084f,-.079f}, {0,0,1}, {0,1,0}, {.006f,.042f,1.181f} },
+    [TSFP_WEAPON_SNIPER_BOLT] = { "sniperbolt_anim", 1, TSFP_WEAPON_GUN, {-.347f,0,-.110f}, {1,0,0}, {0,0,1}, {.6507f,0,0} },
+    [TSFP_WEAPON_SNIPER_RIFLE] = { "sniperrifle_anim", 1, TSFP_WEAPON_GUN, {-.309f,0,-.078f}, {1,0,0}, {0,0,1}, {.6507f,0,0} },
+    [TSFP_WEAPON_FLAMETHROWER] = { "flamethrower_anim", 1, TSFP_WEAPON_GUN, {0,.128f,.029f}, {0,0,-1}, {0,-1,0}, {0,.003f,-.835f} },
+    [TSFP_WEAPON_HARPOON] = { "harpoon_anim", 1, TSFP_WEAPON_GUN, {0,-.140f,-.022f}, {0,0,1}, {0,1,0}, {0,.070f,.563f} },
+    [12] = { "assaultrifle_anim", 1, TSFP_WEAPON_GUN, {0,-.097f,-.008f}, {0,0,1}, {0,1,0}, {0,-.0111f,1.3223f} },
+    [13] = { "electrogun_anim", 1, TSFP_WEAPON_GUN, {0,-.142f,-.089f}, {0,0,1}, {0,1,0}, {0,-.024f,.638f} },
+    [TSFP_WEAPON_SCIFI_HANDGUN] = { "scifihandgun_anim", 1, TSFP_WEAPON_GUN, {0,-.074f,-.027f}, {0,0,1}, {0,1,0}, {0,.0743f,.4822f} },
+    [15] = { "rocketlauncher_anim", 2, TSFP_WEAPON_GUN, {0,-.081f,.030f}, {0,0,1}, {0,1,0}, {0,.089f,.617f} },
+    [16] = { "homingrocketlauncher_anim", 1, TSFP_WEAPON_GUN, {0,-.052f,.307f}, {0,0,1}, {0,1,0}, {-.003f,.067f,.526f} },
+    [TSFP_WEAPON_FUTURE_SNIPER] = { "fsniper_anim", 1, TSFP_WEAPON_GUN, {0,-.041f,.029f}, {0,0,1}, {0,1,0}, {0,.0501f,1.1209f} },
+    [TSFP_WEAPON_GHOST_GUN] = { "ghostgun_anim", 1, TSFP_WEAPON_GUN, {0,-.136f,-.392f}, {0,0,1}, {0,1,0}, {0,-.022f,.765f} },
+    [TSFP_WEAPON_PLASMA_MACHINE_GUN] = { "plasmamachinegun_anim", 1, TSFP_WEAPON_GUN, {0,-.143f,.115f}, {0,0,1}, {0,1,0}, {0,.043f,.954f} },
+    [TSFP_WEAPON_MAG_CHARGER] = { "magcharger_anim", 1, TSFP_WEAPON_GUN, {0,-.065f,.016f}, {0,0,1}, {0,1,0}, {0,-.007f,.282f} },
+    [21] = { "monkeygun_anim", 1, TSFP_WEAPON_GUN, {0,-.065f,.016f}, {0,0,1}, {0,1,0}, {0,-.007f,.282f} },
+    [22] = { "grenade_cl", 0, TSFP_WEAPON_PROP, {0,-.017f,-.044f}, {0,0,1}, {0,1,0}, {0} },
+    [23] = { "grenade_cl", 0, TSFP_WEAPON_PROP, {0,-.017f,-.044f}, {0,0,1}, {0,1,0}, {0} },
+    [24] = { "brick_anim", 1, TSFP_WEAPON_PROP, {-.095f,-.020f,.002f}, {1,0,0}, {0,1,0}, {0} },
+    [25] = { "proxmine_anim", 1, TSFP_WEAPON_PROP, {.037f,-.038f,-.056f}, {0,0,1}, {0,1,0}, {0} },
+    [26] = { "timedmine_anim", 1, TSFP_WEAPON_PROP, {0,-.038f,-.060f}, {0,0,1}, {0,1,0}, {0} },
+    [27] = { "detonator_anim", 1, TSFP_WEAPON_PROP, {0,.006f,.002f}, {0,0,1}, {0,1,0}, {0} },
+    [28] = { "remotemine_anim", 1, TSFP_WEAPON_PROP, {0,-.036f,-.078f}, {0,0,1}, {0,1,0}, {0} },
+    [29] = { "tnt_anim", 1, TSFP_WEAPON_PROP, {.018f,-.041f,-.050f}, {0,0,1}, {0,1,0}, {0} },
+    [TSFP_WEAPON_K_SMG] = { "nemosmg_anim", 1, TSFP_WEAPON_GUN, {0,-.075f,-.070f}, {0,0,1}, {0,1,0}, {0,.041f,.849f} },
+    [TSFP_WEAPON_MACHINE_GUN] = { "machinepistol_anim", 1, TSFP_WEAPON_GUN, {0,-.131f,-.032f}, {0,0,1}, {0,1,0}, {0,.003f,.531f} },
+    [32] = { "doublebarrelshotgun_anim", 1, TSFP_WEAPON_GUN, {0,-.088f,-.216f}, {0,0,1}, {0,1,0}, {0,.030f,.590f} },
     [33] = { "baseballbat_anim", 1, TSFP_WEAPON_PROP, {.005f,.118f,-.007f}, {0,1,0}, {0,0,-1}, {0} },
-    [34] = { "timegrenade", 0, TSFP_WEAPON_PROP, {0,.010f,0}, {0,0,1}, {0,1,0}, {0} },
+    [34] = { "timegrenade", 0, TSFP_WEAPON_PROP, {0,-.008f,-.031f}, {0,0,1}, {0,1,0}, {0} },
     /* The wrist opening is at the positive-X end of the housing. */
     [36] = { "mapboy_anim", 1, TSFP_WEAPON_CUFF, {.087f,0,.0004f}, {1,0,0}, {0,1,0}, {0} },
     [37] = { "mapboy_anim", 1, TSFP_WEAPON_CUFF, {.087f,0,.0004f}, {1,0,0}, {0,1,0}, {0} },
     [TSFP_WEAPON_INJECTOR] = { "dartgun_anim", 1, TSFP_WEAPON_GUN, {0,-.072f,-.175f}, {0,0,1}, {0,1,0}, {0,.068f,.341f} },
-    [TSFP_WEAPON_SBP500] = { "sbp500_anim", 1, TSFP_WEAPON_GUN, {-.145f,-.038f,0}, {1,0,0}, {0,1,0}, {1.038f,.005f,-.002f} },
-    [62] = { "machinepistol_anim", 1, TSFP_WEAPON_GUN, {0,-.140f,-.018f}, {0,0,1}, {0,1,0}, {0,.003f,.531f} },
+    [TSFP_WEAPON_SBP500] = { "sbp500_anim", 1, TSFP_WEAPON_GUN, {.095f,-.053f,0}, {1,0,0}, {0,1,0}, {1.038f,.005f,-.002f} },
+    [62] = { "machinepistol_anim", 1, TSFP_WEAPON_GUN, {0,-.131f,-.032f}, {0,0,1}, {0,1,0}, {0,.003f,.531f} },
 };
 
 static inline const TsfpWeaponProfile *tsfp_weapon_profile(uint32_t id)
@@ -119,16 +120,91 @@ static inline int tsfp_weapon_basis(XrMatrix4x4f *basis, XrVector3f forward, XrV
     return 1;
 }
 
-static inline int tsfp_weapon_target(uint32_t id, unsigned hand, int story_scene, XrVector3f wrist,
+/* Visual index contacts relative to each grip, in the mounted frame
+ * (forward, up in mm). Some XBRs only model the opening. Do not guess
+ * for props or models without a distinct contact region. */
+static inline XrVector3f tsfp_weapon_contact(uint32_t id)
+{
+    static const struct { int16_t forward, up; } points[] = {
+        [TSFP_WEAPON_PISTOL_9MM] = {98,49}, [TSFP_WEAPON_KRUGER] = {101,42},
+        [TSFP_WEAPON_LX18] = {93,46}, [TSFP_WEAPON_REVOLVER] = {89,31},
+        [TSFP_WEAPON_FLARE_GUN] = {95,46}, [5] = {99,44},
+        [TSFP_WEAPON_SNIPER_BOLT] = {130,26}, [TSFP_WEAPON_SNIPER_RIFLE] = {93,-7},
+        [TSFP_WEAPON_HARPOON] = {108,43}, [TSFP_WEAPON_SOVIET_RIFLE] = {94,19},
+        [13] = {77,20}, [15] = {52,29}, [TSFP_WEAPON_FUTURE_SNIPER] = {130,15},
+        [TSFP_WEAPON_PLASMA_MACHINE_GUN] = {85,15}, [TSFP_WEAPON_K_SMG] = {99,6},
+        [TSFP_WEAPON_MACHINE_GUN] = {105,48}, [TSFP_WEAPON_DOUBLE_BARREL] = {127,20},
+        [TSFP_WEAPON_INJECTOR] = {80,58}, [62] = {105,48},
+    };
+    if (id >= sizeof points / sizeof points[0])
+        return (XrVector3f){0};
+    return (XrVector3f){0, -.001f * points[id].up, -.001f * points[id].forward};
+}
+
+/* Both offsets are vectors. Never add the wrist translation twice.
+ * Keep the palm mount for incompatible proportions or custom holds. */
+static inline XrVector3f tsfp_weapon_fit(uint32_t id, XrVector3f palm, XrQuaternionf aim,
+                                       XrVector3f index_offset)
+{
+    const XrVector3f contact = tsfp_weapon_contact(id);
+    if (!contact.z || XrVector3f_Dot(&index_offset, &index_offset) < 1e-8f)
+        return palm;
+    XrVector3f mounted, delta, result;
+    XrQuaternionf_RotateVector3f(&mounted, &aim, &contact);
+    XrVector3f_Sub(&delta, &index_offset, &mounted);
+    if (!(XrVector3f_Dot(&delta, &delta) <= .065f * .065f))
+        return palm;
+    XrVector3f_Add(&result, &palm, &delta);
+    return result;
+}
+
+/* Shared left/right editor adjustments from revision df613c272a4c9373.
+ * Offsets use the unpitched preview axes, after the per-hand index fit. */
+typedef struct { float up_mm, forward_mm, pitch_deg; } TsfpGripEdit;
+
+static inline TsfpGripEdit tsfp_weapon_grip_edit(uint32_t id)
+{
+    switch (id) {
+    case TSFP_WEAPON_SCIFI_HANDGUN: return (TsfpGripEdit){-47, -30, 0};
+    case TSFP_WEAPON_GHOST_GUN:     return (TsfpGripEdit){24, 0, -12.5f};
+    case TSFP_WEAPON_DOUBLE_BARREL: return (TsfpGripEdit){-13, -59, 0};
+    case TSFP_WEAPON_BASEBALL_BAT:  return (TsfpGripEdit){0, 0, -18};
+    case TSFP_WEAPON_INJECTOR:      return (TsfpGripEdit){0, -13, 0};
+    default:                        return (TsfpGripEdit){0};
+    }
+}
+
+static inline XrVector3f tsfp_weapon_grip_shift(TsfpGripEdit edit, XrQuaternionf aim)
+{
+    const XrVector3f local = {0, -.001f * edit.up_mm, -.001f * edit.forward_mm};
+    XrVector3f shift;
+    XrQuaternionf_RotateVector3f(&shift, &aim, &local);
+    return shift;
+}
+
+static inline int tsfp_weapon_target(uint32_t id, int story_scene, XrVector3f palm,
                                      XrQuaternionf aim, XrMatrix4x4f *target)
 {
     const TsfpWeaponProfile *profile = tsfp_weapon_profile(id);
-    if (!profile)
+    if (!profile || profile->mount == TSFP_WEAPON_CUFF)
         return 0;
     const int story = story_scene != TSFP_WEAPON_NO_STORY;
     const int u_genix = story_scene == TSFP_SCENE_BREAKING_AND_ENTERING || story_scene == TSFP_SCENE_U_GENIX;
 
-    const XrVector3f aim_forward = {0,0,-1}, aim_up = {0,-1,0};
+    const TsfpGripEdit edit = tsfp_weapon_grip_edit(id);
+    if (edit.up_mm || edit.forward_mm) {
+        const XrVector3f shift = tsfp_weapon_grip_shift(edit, aim);
+        XrVector3f_Add(&palm, &palm, &shift);
+    }
+    XrVector3f aim_forward = {0,0,-1}, aim_up = {0,-1,0};
+    if (edit.pitch_deg) {
+        /* The neutral editor's +X is -X in the controller frame. Rotate
+         * the parent frame so the story bat keeps its extra quarter turn. */
+        const float angle = edit.pitch_deg * .01745329252f;
+        const float s = sinf(angle), c = cosf(angle);
+        aim_forward = (XrVector3f){0,-s,-c};
+        aim_up = (XrVector3f){0,-c,s};
+    }
     XrVector3f forward, up;
     XrQuaternionf_RotateVector3f(&forward, &aim, &aim_forward);
     XrQuaternionf_RotateVector3f(&up, &aim, &aim_up);
@@ -149,65 +225,11 @@ static inline int tsfp_weapon_target(uint32_t id, unsigned hand, int story_scene
     } else {
         XrMatrix4x4f_Multiply(target, &hand_basis, &from_model_basis);
     }
-    XrVector3f grip_point = profile->grip;
-    /* This model's X axis runs across the grip. Mirror the lateral fit
-     * for the left hand while keeping the model and bore orientation. */
-    if (id == TSFP_WEAPON_SCIFI_HANDGUN && hand == TSFP_AVATAR_LEFT)
-        grip_point.x = -grip_point.x;
-    XrVector3f grip, center, offset;
-    XrMatrix4x4f_TransformVector3f(&grip, target, &grip_point);
-    /* Placement offsets in the controller's aim frame (+left, +up, +forward), in meters.
-     * Keep the authored grip point on the mesh even for large adjustments. */
-    XrVector3f placement = {0, 0, .045f};
-    switch (id) {
-    case 0:  placement = (XrVector3f){.030f, -.050f, .065f}; break; /* Pistol 9mm */
-    case TSFP_WEAPON_SNIPER_RIFLE: placement = (XrVector3f){.030f, .020f, .045f}; break;
-    case TSFP_WEAPON_SOVIET_RIFLE: placement = (XrVector3f){.030f, -.010f, .125f}; break;
-    case TSFP_WEAPON_MACHINE_GUN: placement = (XrVector3f){.030f, -.040f, .095f}; break;
-    }
-    if (story) {
-        switch (id) {
-        case TSFP_WEAPON_REVOLVER:     placement = (XrVector3f){.030f, -.030f, .030f}; break;
-        case TSFP_WEAPON_FLARE_GUN:    placement = (XrVector3f){.030f, 0, .090f}; break;
-        case TSFP_WEAPON_SNIPER_RIFLE: placement = (XrVector3f){.030f, 0, .130f}; break;
-        case TSFP_WEAPON_FLAMETHROWER: placement = (XrVector3f){.030f, .060f, .060f}; break;
-        case TSFP_WEAPON_SOVIET_RIFLE: placement = (XrVector3f){.030f, 0, .040f}; break;
-        case TSFP_WEAPON_DOUBLE_BARREL: placement = (XrVector3f){.030f, 0, .050f}; break;
-        }
-    }
-    /* Scene IDs come from the US Xbox Story table at 0x004D1AC0. */
-    if (story_scene == TSFP_SCENE_SCOTLAND && id == TSFP_WEAPON_K_SMG)
-        placement = (XrVector3f){.020f, 0, .105f};
-    if (story_scene == TSFP_SCENE_RUSSIAN_CONNECTION && id == TSFP_WEAPON_SNIPER_RIFLE)
-        placement = (XrVector3f){.060f, 0, .180f};
-    if (story_scene == TSFP_SCENE_RUSSIAN_CONNECTION && id == TSFP_WEAPON_MACHINE_GUN)
-        placement.z += .080f;
-    if ((story_scene == TSFP_SCENE_MANSION || story_scene == TSFP_SCENE_CATACOMBS) &&
-        id == TSFP_WEAPON_DOUBLE_BARREL)
-        placement.z += .060f;
-    if (story_scene == TSFP_SCENE_CATACOMBS && id == TSFP_WEAPON_HARPOON)
-        placement.z += .180f;
-    if (story_scene == TSFP_SCENE_BREAKING_AND_ENTERING) {
-        switch (id) {
-        case TSFP_WEAPON_LX18: placement = (XrVector3f){.040f, -.060f, .045f}; break;
-        case TSFP_WEAPON_MAG_CHARGER: placement = (XrVector3f){.030f, .020f, .145f}; break;
-        }
-    }
-    if (u_genix && id == TSFP_WEAPON_SBP500)
-        placement = (XrVector3f){0, .070f, .015f};
-    if (u_genix && id == TSFP_WEAPON_DISPERSION_GUN)
-        placement = (XrVector3f){.030f, -.070f, .085f};
-    if (story_scene == TSFP_SCENE_U_GENIX && id == TSFP_WEAPON_INJECTOR)
-        placement = (XrVector3f){.030f, 0, .075f};
-    if (story_scene == TSFP_SCENE_MANSION) {
-        if (id == TSFP_WEAPON_FLAMETHROWER)
-            placement = (XrVector3f){.030f, .150f, .160f};
-        if (id == TSFP_WEAPON_BASEBALL_BAT)
-            placement = (XrVector3f){.030f, 0, .095f};
-    }
-    XrMatrix4x4f_TransformVector3f(&offset, &hand_basis, &placement);
-    XrVector3f_Add(&center, &wrist, &offset);
-    XrVector3f_Sub(&center, &center, &grip);
+    /* Apply the translation last so any scene-specific rotation pivots
+     * about the same point, even on the off hand and in dual wield. */
+    XrVector3f grip, center;
+    XrMatrix4x4f_TransformVector3f(&grip, target, &profile->grip);
+    XrVector3f_Sub(&center, &palm, &grip);
     tsfp_matrix_set_position(target, center);
     return 1;
 }
@@ -268,14 +290,6 @@ static inline int tsfp_weapon_correction(const XrMatrix4x4f *source, const XrMat
         if (!isfinite(camera_move->m[i]))
             return 0;
     return 1;
-}
-
-/* Preserve the Kruger placement verified in the second mission. */
-static inline void tsfp_kruger_target(const XrMatrix4x4f *held_root, XrMatrix4x4f *target)
-{
-    XrMatrix4x4f offset;
-    XrMatrix4x4f_CreateTranslation(&offset, 0, -.035f, -.181f);
-    XrMatrix4x4f_Multiply(target, held_root, &offset);
 }
 
 static inline void tsfp_weapon_bore(const TsfpWeaponProfile *profile, const XrMatrix4x4f *target,

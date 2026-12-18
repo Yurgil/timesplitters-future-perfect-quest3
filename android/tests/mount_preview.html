@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор хвата · Quest 3</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#0d1117;--panel:#151b24;--line:#2c3746;--fg:#e4eaf1;--muted:#9daebe;--mint:#70e2c9;--amber:#ffc189}
+body{margin:0;background:var(--base);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1730px;margin:auto;padding:0 clamp(14px,2.5vw,44px) 18px}
+header,footer,.row,.toolbar,.actions,.tabs,.bar,.pair{display:flex;align-items:center;gap:10px}
+header,footer,.toolbar,.bar{justify-content:space-between;flex-wrap:wrap}
+header{padding:20px 0;border-bottom:1px solid var(--line)}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;letter-spacing:-.7px;font-weight:650}
+h2{font-size:17px;letter-spacing:-.3px}
+h3{font-size:14px;font-weight:600}
+small,footer,.sub,.notice{font-size:12px;color:var(--muted)}
+.brand{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;color:var(--mint);background:#193732}
+.brand svg{width:24px;height:24px}
+button,select,input{font:inherit;color:inherit;min-width:0}
+button,select,input[type=number]{border:1px solid #35404f;border-radius:8px;background:#1e2632;padding:8px 11px}
+button,select{cursor:pointer}
+button{font-size:13px;font-weight:520;white-space:nowrap}
+button:hover:not(:disabled),select:hover{background:#283445;border-color:#61768c}
+button:disabled{opacity:.36;cursor:default}
+button.primary{background:var(--mint);border-color:var(--mint);color:#0b2620;font-weight:650}
+button.primary:hover:not(:disabled){background:#a1f1df}
+button[aria-pressed=true]{color:var(--mint);background:#1a3937;border-color:#35665e}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+input[type=checkbox],input[type=range]{accent-color:var(--mint);margin:0;cursor:pointer}
+input[type=range]{width:100%;height:22px}
+label,.sub,footer{font-size:13px;color:var(--muted)}
+select{display:block;width:100%;margin-top:6px;color:var(--fg);font-size:14px;text-overflow:ellipsis}
+.actions{flex-wrap:wrap;gap:8px}
+#status{margin-right:8px}
+#saved{width:158px;margin:0;font-size:13px}
+@media(max-width:960px){header .actions{width:100%}}
+#status.good:before{content:'●';font-size:10px;color:var(--mint);margin-right:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 338px;gap:20px;margin:20px 0}
+#view{min-width:0;display:flex;flex-direction:column;gap:14px}
+.filters,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.filters label{min-width:0}
+.stage{flex:1;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+article{display:flex;flex-direction:column;position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at center,#233043 0,#141d29 80%)}
+article.active{border-color:#509d91;box-shadow:inset 0 0 0 1px #345852}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.scene{position:relative;flex:1;min-height:320px;background-image:radial-gradient(#9caec32b .75px,transparent 1px);background-size:18px 18px}
+article .bar{padding:11px 14px;background:#151d28;border-bottom:1px solid var(--line)}
+article .bar button{padding:0;border:0;background:none;color:#c3ccdb;font-weight:600;font-size:14px}
+.active .bar button,.active .bar .sub{color:var(--mint)}
+article .bar .sub{font-size:11px}
+.info{position:absolute;bottom:12px;left:12px;font:12px ui-monospace,monospace;color:#d1dbe8;pointer-events:none;padding:5px 8px;border-radius:5px;background:#121b28e6}
+.picker{display:flex;gap:5px}
+.picker select{flex:1}
+.picker button{margin-top:6px;padding:0 9px;font-size:18px;line-height:1}
+.toolbar{gap:8px}
+.tabs{padding:3px;background:#11171f;border:1px solid var(--line);border-radius:10px;gap:3px}
+.tabs button{border:0;background:transparent;color:#b3c1d1;padding:6px 9px;flex:1}
+.tabs button[aria-pressed=true]{background:#293545;color:#fff}
+.tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.tools label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tools input[type=range]{width:clamp(76px,8vw,140px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px;display:flex;flex-direction:column;gap:13px}
+.panel .tabs button[aria-pressed=true]{color:var(--mint);background:#1b3736}
+.panel .bar button{padding:4px 9px;font-size:16px}
+.section{border-top:1px solid var(--line);padding-top:12px}
+.axis{display:grid;grid-template-columns:86px minmax(54px,1fr) 70px;gap:8px;align-items:center;margin-top:9px}
+.axis label{font-size:13px;white-space:nowrap;color:var(--fg)}
+.axis b{display:inline-block;font:600 12px ui-monospace,monospace;width:18px;color:var(--axis)}
+.axis input[type=range]{accent-color:var(--axis)}
+input[type=number]{width:100%;font:13px ui-monospace,monospace;text-align:right;padding:6px 4px;font-variant-numeric:tabular-nums}
+.section .bar small{font:12px ui-monospace,monospace}
+.panel .pair{gap:6px;grid-template-columns:1fr 1fr}
+.panel .pair button{padding:8px 6px}
+#name{font:13px ui-monospace,monospace;color:var(--amber)}
+#scope{font-size:13px}
+#hint{line-height:1.4;font-size:12px}
+#mirror{width:100%}
+.legend{font-size:12px;color:var(--muted)}
+.legend b{font-weight:500}
+footer{padding-top:14px;border-top:1px solid var(--line);font-size:12px}
+#toast{position:fixed;z-index:2;bottom:20px;left:50%;transform:translateX(-50%);border-radius:9px;border:1px solid #43635f;padding:10px 18px;background:#1a3434;color:#edfefb;box-shadow:0 10px 35px #0005}
+#before{touch-action:none;user-select:none}
+body.compare article .bar{background:#423526}
+@media(max-width:1100px){.layout{gap:12px;grid-template-columns:minmax(0,1fr) 307px}.panel{padding:12px}.axis{grid-template-columns:78px 1fr 66px}.stage,.filters{gap:8px}.tabs button{font-size:12px;padding:6px}.picker button{padding:0 6px}.picker select{padding:8px 4px}.bar .sub{font-size:11px}}
+@media(max-width:890px){.layout{display:flex;flex-direction:column}.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.panel>.bar,.panel>#hint{grid-column:1/-1}.scene{min-height:clamp(260px,38vh,420px)}}
+@media(max-width:620px){.panel{display:flex}.actions{gap:5px}#status{width:100%}article .bar{padding:9px}.info{font-size:10px;left:4px;bottom:5px}.scene{min-height:240px}.picker button{display:none}.filters select{font-size:13px}.toolbar{gap:5px}.stage{gap:5px}.panel{gap:10px}#view{gap:9px}.stage .bar .sub{display:none}.axis{margin-top:5px}.tools{gap:8px}}
+</style>
+<main>
+<header>
+<div class="row"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v5"/></svg></div><h1>Редактор хвата</h1></div>
+<div class="actions">
+<small id="status" role="status"></small>
+<select id="saved" aria-label="Перейти к правке" hidden></select>
+<button id="import">Загрузить JSON</button><input type="file" id="file" accept=".json,application/json" hidden>
+<button id="export" class="primary">Скачать правки ↓</button>
+</div>
+</header>
+<div class="layout">
+<section id="view">
+<div class="filters">
+<label>Персонаж<select id="actor"></select></label>
+<label>Режим<select id="scene">
+<option value="-1">Аркада</option><option value="2">Кампания · 2</option>
+<option value="4">Кампания · 4</option><option value="6">Кампания · 6</option>
+<option value="18">Кампания · 18</option><option value="1">Кампания · 1</option>
+<option value="17">Кампания · 17</option><option value="22">Кампания · 22</option>
+</select></label>
+<label>В левой руке<span class="picker"><button type="button" data-step="-1" aria-label="Предыдущая модель слева">‹</button><select id="left"><option value="">Как в правой</option></select><button type="button" data-step="1" aria-label="Следующая модель слева">›</button></span></label>
+<label>В правой руке<span class="picker"><button type="button" data-step="-1" aria-label="Предыдущая модель справа">‹</button><select id="item"></select><button type="button" data-step="1" aria-label="Следующая модель справа">›</button></span></label>
+</div>
+<div class="stage">
+<article><div class="bar"><button data-hand="0">Левая кисть</button><span class="sub"></span></div><div class="scene"><canvas aria-label="Вид левой кисти"></canvas><span class="info"></span></div></article>
+<article><div class="bar"><button data-hand="1">Правая кисть</button><span class="sub"></span></div><div class="scene"><canvas aria-label="Вид правой кисти"></canvas><span class="info"></span></div></article>
+</div>
+<div class="toolbar">
+<div class="tabs"><button data-view="default">Объём</button><button data-view="side">Сбоку</button><button data-view="top">Сверху</button><button data-view="back">Сзади</button><button id="flip" title="Развернуть на 180°">180°</button></div>
+<div class="tabs"><button id="orbit" aria-pressed="true">Вращать вид</button><button id="move" aria-pressed="false">Двигать модель</button></div>
+</div>
+<div class="toolbar">
+<div class="tools">
+<label>Кисть <input id="opacity" type="range" min="0" max="100" value="88"></label>
+<label>Масштаб <input id="zoom" type="range" min="12" max="350" value="90"></label>
+<label><input type="checkbox" id="mark" checked>Точка хвата</label>
+</div>
+<span class="legend"><b style="color:var(--mint)">● Кисть</b>　<b style="color:var(--amber)">● Модель</b></span>
+</div>
+</section>
+<aside class="panel">
+<div class="bar"><h2>Настройка</h2><div class="actions"><button id="undo" title="Отменить (⌘Z)" aria-label="Отменить">↶</button><button id="redo" title="Повторить (⇧⌘Z)" aria-label="Повторить">↷</button></div></div>
+<div class="tabs"><button data-hand="0">Левая</button><button data-hand="1">Правая</button></div>
+<div><div class="bar"><span id="name"></span><small id="changed"></small></div>
+<select aria-label="Область действия правки" id="scope">
+<option value="all">Все персонажи и режимы</option>
+<option value="actor">Только этот персонаж</option>
+<option value="scene">Только эта сцена или аркада</option>
+<option value="both">Этот персонаж в этой сцене</option>
+</select></div>
+<div class="section" id="position"><div class="bar"><h3>Смещение</h3><small>мм</small></div></div>
+<div class="section" id="rotation"><div class="bar"><h3>Поворот вокруг хвата</h3><small>градусы</small></div></div>
+<div class="pair"><button id="before">Удержать «До»</button><button id="reset">Сбросить</button></div>
+<div><button id="mirror">Зеркально на другую руку</button></div>
+<p id="hint" class="sub"></p>
+</aside>
+</div>
+<footer><span>Потяните мышью для вращения · Shift + перетаскивание для сдвига · Колесо для масштаба</span><span>Правки остаются в браузере. Для переноса в игру скачайте JSON.</span></footer>
+<div id="toast" role="status" hidden></div>
+</main>
+<script>
+'use strict';
+const data = /*MODEL_DATA*/null;
+const get = id => document.getElementById(id);
+const actor=get('actor'), item=get('item'), scene=get('scene'), zoom=get('zoom');
+data.actors.forEach((a,i)=>actor.add(new Option(a.name,i)));
+actor.value=Math.max(0,data.actors.findIndex(a=>a.name==='cortezarmouredingame'));
+data.items.forEach((p,i)=>{
+  const label=String(p.id).padStart(2,'0')+'  ·  '+p.name.replace(/_anim$/,'');
+  for(const select of [item,get('left')])select.add(new Option(label,i));
+});
+let yaw=.48, pitch=.23;
+const add=(a,b)=>a.map((x,i)=>x+b[i]);
+function transform(m,[x,y,z]){
+  return [0,1,2].map(i=>m[i]*x+m[i+4]*y+m[i+8]*z+m[i+12]);
+}
+// Orthographic inspection with a separate depth buffer per mesh, so fading
+// the hand reveals the closest surface of the housing, including concavities.
+function raster(mesh,project,w,h,color){
+  const pixels=new Uint32Array(w*h), depth=new Float32Array(w*h).fill(-Infinity);
+  if(!mesh)return {pixels,depth};
+  const v=mesh.v.map(project);
+  for(let k=0;k<mesh.t.length;k+=3){
+    const [x,y,z]=v[mesh.t[k]], [bx,by,bz]=v[mesh.t[k+1]], [cx,cy,cz]=v[mesh.t[k+2]];
+    const u=bx-x,a=by-y,r=bz-z,b=cx-x,e=cy-y,f=cz-z;
+    const nx=a*f-r*e,ny=r*b-u*f,nz=u*e-a*b;
+    if(Math.abs(nz)<.001)continue;
+    const light=.48+.52*Math.max(0,Math.sign(nz)*(-nx*.36-ny*.68+nz*.64)/Math.hypot(nx,ny,nz));
+    const rgb=(color[0]*light|0)|(color[1]*light<<8)|(color[2]*light<<16);
+    const x0=Math.max(0,Math.ceil(Math.min(x,bx,cx))), x1=Math.min(w-1,Math.max(x,bx,cx));
+    const y0=Math.max(0,Math.ceil(Math.min(y,by,cy))), y1=Math.min(h-1,Math.max(y,by,cy));
+    for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+      const s=((i-x)*e-(j-y)*b)/nz, t=((j-y)*u-(i-x)*a)/nz;
+      if(s<0||t<0||s+t>1)continue;
+      const d=z+r*s+f*t, pos=j*w+i;
+      if(d>depth[pos]){depth[pos]=d;pixels[pos]=rgb}
+    }
+  }
+  return {pixels,depth};
+}
+const all=selector=>[...document.querySelectorAll(selector)];
+const canvases=all('canvas'), left=get('left'), scope=get('scope');
+const hands=['left','right'], zero=[0,0,0,0,0,0];
+const format='tsfp-grip-v1', storageKey=format+'/'+data.revision;
+const colors=['#ff938f','#70e2c9','#84b9ff'];
+const axes=['Вправо','Вверх','Вперёд','Наклон','Разворот','Крен'];
+const limits=[300,300,300,180,180,180];
+const inputs=[];
+let active=1, moving=false, compare=false, drag=null, timer;
+let records=new Map(), past=[], future=[], editGroup=null, writeOK=true;
+function notify(msg){
+  get('toast').textContent=msg;
+  get('toast').hidden=false;
+  clearTimeout(timer);
+  timer=setTimeout(()=>get('toast').hidden=true,3600);
+}
+function model(side){return data.items[side===0 && left.value!==''?left.value:item.value]}
+function actorName(){return data.actors[actor.value].name}
+function key(side,level){
+  return JSON.stringify([model(side).id,hands[side],
+    level==='actor'||level==='both'?actorName():null,
+    level==='scene'||level==='both'?Number(scene.value):null]);
+}
+const levels=['all','scene','actor','both'];
+function best(side){
+  return levels.findLast(level=>records.has(key(side,level)))||'all';
+}
+function values(side,level){
+  // A specific record replaces the inherited pose. A more general
+  // selection must never silently edit a character-specific record.
+  const chain=level==='both'?levels:[...new Set(['all',level])];
+  for(const name of chain.reverse()){
+    const record=records.get(key(side,name));
+    if(record)return record;
+  }
+  return zero;
+}
+const current=()=>values(active,scope.value);
+const clamp=(x,i)=>Math.round(Math.max(-limits[i],Math.min(limits[i],x))*10)/10;
+function serialize(){
+  const corrections=[];
+  for(const [id,pose] of records){
+    const [weapon,hand,character,sceneId]=JSON.parse(id);
+    corrections.push({weapon,asset:data.items.find(m=>m.id===weapon).name,hand,character,scene:sceneId,
+      offsetMm:pose.slice(0,3),rotationDeg:pose.slice(3)});
+  }
+  return {format,revision:data.revision,corrections};
+}
+function parse(text){
+  const obj=JSON.parse(text);
+  if(obj.format!==format || obj.revision!==data.revision || !Array.isArray(obj.corrections))
+    throw Error('Нужен файл правок для этой версии моделей.');
+  const next=new Map();
+  for(const r of obj.corrections){
+    const k=JSON.stringify([r.weapon,r.hand,r.character,r.scene]);
+    if(!data.items.some(m=>m.id===r.weapon && m.name===r.asset) || !hands.includes(r.hand) ||
+       !(r.character===null || data.actors.some(a=>a.name===r.character)) ||
+       !(r.scene===null || [...scene.options].some(o=>Number(o.value)===r.scene)) ||
+       !Array.isArray(r.offsetMm) || r.offsetMm.length!==3 || !Array.isArray(r.rotationDeg) ||
+       r.rotationDeg.length!==3 || next.has(k))throw Error('Некорректный профиль или повтор записи.');
+    const pose=r.offsetMm.concat(r.rotationDeg);
+    if(pose.some((x,i)=>!Number.isFinite(x)||Math.abs(x)>limits[i]))throw Error('Значение вне диапазона.');
+    next.set(k,pose);
+  }
+  return next;
+}
+function save(){
+  try{localStorage.setItem(storageKey,JSON.stringify(serialize()));writeOK=true}
+  catch{writeOK=false}
+  statusText();
+}
+function statusText(){
+  const menu=get('saved');
+  menu.hidden=!records.size;
+  if([...records.keys()].some((id,i)=>menu.options[i+1]?.value!==id)||menu.length!==records.size+1){
+    menu.replaceChildren(new Option('Мои правки…',''));
+    for(const id of records.keys()){
+      const [weapon,hand,character,sceneId]=JSON.parse(id);
+      const label=[weapon, data.items.find(p=>p.id===weapon).name.replace(/_anim$/,''),
+        hand==='left'?'Л':'П',character,sceneId===-1?'Аркада':sceneId===null?'':'Сцена '+sceneId];
+      menu.add(new Option(label.filter(x=>x!==null&&x!=='').join(' · '),id));
+    }
+  }
+  get('status').classList.toggle('good',writeOK);
+  get('status').textContent=(writeOK?'Автосохранение · ':'Только в памяти · ')+records.size+' проф.';
+}
+try{
+  const text=localStorage.getItem(storageKey);
+  if(text)records=parse(text);
+}catch{writeOK=false;notify('Автосохранение недоступно. Скачайте JSON перед закрытием.')}
+function snapshot(){
+  return {records:new Map(records),active,scope:scope.value,actor:actor.value,scene:scene.value,
+          left:left.value,right:item.value};
+}
+function checkpoint(group){
+  if(!group||editGroup!==group){
+    past.push(snapshot());
+    if(past.length>80)past.shift();
+    future=[];
+  }
+  editGroup=group||null;
+}
+function historyStep(from,to){
+  if(!from.length)return;
+  to.push(snapshot());
+  const old=from.pop();
+  records=old.records;active=old.active;actor.value=old.actor;scene.value=old.scene;
+  left.value=old.left;item.value=old.right;scope.value=old.scope;
+  editGroup=null;save();sync();
+}
+function setPose(pose,group,editing){
+  if(pose.every((x,i)=>x===current()[i]))return;
+  checkpoint(group);
+  records.set(key(active,scope.value),pose);
+  save();sync(editing);
+}
+function sync(editing){
+  const pose=current();
+  const specific=records.has(key(active,scope.value));
+  inputs.forEach(([slider,field],i)=>{
+    slider.value=pose[i];
+    if(field!==editing)field.value=pose[i];
+  });
+  for(const b of all('[data-hand]'))b.setAttribute('aria-pressed',Number(b.dataset.hand)===active);
+  for(const [i,card] of all('article').entries()){
+    card.classList.toggle('active',i===active);
+    card.querySelector('.sub').textContent=i===active?'Редактируется':model(i).name.replace(/_anim$/,'');
+  }
+  get('name').textContent=model(active).id+' · '+model(active).name.replace(/_anim$/,'');
+  get('changed').textContent=specific?'Изменено':'Базовая поза';
+  get('undo').disabled=!past.length;get('redo').disabled=!future.length;
+  get('reset').disabled=!specific;
+  const same=model(0).id===model(1).id;
+  get('mirror').disabled=!same;
+  get('mirror').textContent=same?'Отразить на '+(active?'левую':'правую')+' руку':'Для отражения выберите одну модель';
+  get('hint').textContent=levels.indexOf(best(active))>levels.indexOf(scope.value)?
+    'Показана общая настройка. При возврате к этой модели приоритет получит сохранённое исключение.':
+    'Положительные значения сдвигают модель вправо, вверх и вперёд от игрока. Сброс удаляет только выбранную правку.';
+  refresh();
+}
+function selectHand(side){
+  active=side;editGroup=null;scope.value=best(side);sync();
+}
+for(const button of all('[data-hand]'))button.onclick=()=>selectHand(Number(button.dataset.hand));
+for(const b of all('[data-step]'))b.onclick=()=>{
+  const s=b.parentElement.querySelector('select');
+  s.value=(data.items.indexOf(model(s===item?1:0))+Number(b.dataset.step)+data.items.length)%data.items.length;
+  s.onchange();
+};
+get('saved').onchange=e=>{
+  if(!e.target.value)return;
+  const [weapon,hand,character,sceneId]=JSON.parse(e.target.value);
+  e.target.value='';
+  if(character!==null)actor.value=data.actors.findIndex(a=>a.name===character);
+  if(sceneId!==null)scene.value=sceneId;
+  active=hands.indexOf(hand);
+  (active?item:left).value=data.items.findIndex(p=>p.id===weapon);
+  scope.value=character===null?(sceneId===null?'all':'scene'):(sceneId===null?'actor':'both');
+  editGroup=null;sync();
+};
+left.onchange=()=>selectHand(0);item.onchange=()=>selectHand(1);
+scene.onchange=actor.onchange=()=>selectHand(active);
+scope.onchange=()=>{editGroup=null;sync()};
+for(const [i,text] of axes.entries()){
+  const el=document.createElement('div'), letter='XYZ'[i%3], id='value'+i;
+  el.className='axis';el.style.setProperty('--axis',colors[i%3]);
+  el.innerHTML='<label for="'+id+'"><b>'+letter+'</b>'+text+'</label>'+
+    '<input type="range" aria-label="'+text+'" step="'+(i<3?1:.5)+'" min="-'+limits[i]+'" max="'+limits[i]+'">'+
+    '<input type="number" id="'+id+'" min="-'+limits[i]+'" max="'+limits[i]+'" step="0.1">';
+  get(i<3?'position':'rotation').append(el);
+  const [slider,field]=el.querySelectorAll('input');
+  inputs.push([slider,field]);
+  for(const input of [slider,field]){
+    input.oninput=()=>{
+      if(!Number.isFinite(input.valueAsNumber))return;
+      const next=current().slice();
+      next[i]=clamp(input.valueAsNumber,i);
+      setPose(next,input,input);
+    };
+    input.onchange=input.onblur=()=>{editGroup=null;field.value=current()[i]};
+    input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+  }
+}
+get('undo').onclick=()=>historyStep(past,future);
+get('redo').onclick=()=>historyStep(future,past);
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.code==='KeyZ'){
+    e.preventDefault();get(e.shiftKey?'redo':'undo').click();
+  }
+});
+get('reset').onclick=()=>{
+  checkpoint();records.delete(key(active,scope.value));save();sync();
+};
+get('mirror').onclick=()=>{
+  const [x,y,z,a,b,c]=current();
+  checkpoint();records.set(key(1-active,scope.value),[-x,y,z,a,-b,-c]);
+  save();sync();notify(best(1-active)===scope.value?'Отражено на другую руку':'Отражено. На другой руке есть более точная настройка.');
+};
+get('export').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(serialize(),null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='tsfp-grips.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+};
+get('import').onclick=()=>get('file').click();
+get('file').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>4000000)throw Error('Слишком большой файл.');
+    const next=parse(await file.text());
+    if(records.size&&!confirm('Заменить текущие правки данными из файла? Действие можно отменить.'))return;
+    checkpoint();records=next;save();selectHand(active);notify('Загружено профилей — '+next.size);
+  }catch(error){notify(error instanceof SyntaxError?'Не удалось прочитать JSON.':error.message)}
+};
+// Neutral camera space is +X right, +Y up, -Z forward. Rotate the
+// already mounted mesh about its own grip in X, Y, Z order, then translate.
+function corrected(pose,pivot){
+  const [x,y,z,rx,ry,rz]=pose;
+  const [a,b,c]=[rx,ry,rz].map(angle=>angle*Math.PI/180);
+  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cc=Math.cos(c),sc=Math.sin(c);
+  return point=>{
+    const dx=point[0]-pivot[0],dy=point[1]-pivot[1],dz=point[2]-pivot[2];
+    const y1=ca*dy-sa*dz,z1=sa*dy+ca*dz,x2=cb*dx+sb*z1;
+    return [pivot[0]+x/1000+cc*x2-sc*y1,pivot[1]+y/1000+sc*x2+cc*y1,
+            pivot[2]-z/1000-sb*dx+cb*z1];
+  };
+}
+function draw(canvas,side){
+  const p=model(side),hand=data.actors[actor.value].hands[side];
+  const m=p.poses[side+'/'+scene.value], origin=p.cuff?[0,0,0]:(hand.fit[p.id]??hand.palm);
+  const contact=add(origin,transform(m,p.grip)), focus=p.cuff?[0,0,.03]:hand.palm;
+  const correction=compare?zero:values(side,side===active?scope.value:best(side));
+  const adjust=corrected(correction,contact);
+  const scale=drag||document.querySelector('input[type=range]:active')?1:Math.min(1.6,window.devicePixelRatio||1.25);
+  const w=canvas.width=Math.round(canvas.clientWidth*scale), h=canvas.height=Math.round(canvas.clientHeight*scale);
+  const ctx=canvas.getContext('2d'), unit=Math.min(w,h)*zoom.value/(p.cuff?65:40);
+  const l=side?1:-1,sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  function project(pt){
+    const x=(pt[0]-focus[0])*unit,y=(pt[1]-focus[1])*unit,z=(pt[2]-focus[2])*unit;
+    const q=z*sy+x*cy*l;
+    return [w*.5+x*sy-l*z*cy,h*.52-y*cp+q*sp,q*cp+y*sp];
+  }
+  const skin=raster(hand.mesh,v=>project(transform(hand.pose,v)),w,h,[100,232,215]);
+  const obj=raster(p.mesh,v=>project(adjust(add(origin,transform(m,v)))),w,h,[255,182,112]);
+  const img=ctx.createImageData(w,h), alpha=get('opacity').value/100;
+  for(let i=0;i<w*h;i++){
+    const front=skin.depth[i]>obj.depth[i], s=skin.pixels[i], o=obj.pixels[i];
+    if(!s&&!o)continue;
+    const t=front?(o?alpha:1):0;
+    for(let channel=0;channel<3;channel++){
+      const shift=channel*8;
+      img.data[i*4+channel]=((s>>shift)&255)*t+((o>>shift)&255)*(1-t);
+    }
+    img.data[i*4+3]=o?255:alpha*255;
+  }
+  ctx.putImageData(img,0,0);
+  if(p.cuff){
+    const [a,b]=project([0,0,.26]),[c,d]=project([0,0,0]);
+    ctx.strokeStyle='#6adfc6';ctx.setLineDash([9,7]);ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.scale(scale,scale);
+  if(get('mark').checked){
+    const [x,y]=project(adjust(contact)).map(n=>n/scale);
+    const [u,v]=project(contact).map(n=>n/scale);
+    ctx.lineWidth=1.5;ctx.strokeStyle='#f6fcff';
+    ctx.beginPath();ctx.arc(u,v,8,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(x,y);ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);
+    ctx.strokeStyle='#102134';ctx.fillStyle='white';ctx.fill();ctx.stroke();
+  }
+  const info=canvas.parentElement.querySelector('.info');
+  info.textContent=compare?'Исходная поза':!hand.mesh?'Нет сетки · запястье':
+    p.cuff?'Условная ось предплечья':correction.slice(0,3).map((n,i)=>'XYZ'[i]+' '+(n>0?'+':'')+n).join('  ')+' мм'+(hand.fit[p.id]?' · по пальцу':'');
+}
+let frame;
+function refresh(){
+  if(frame==null)frame=requestAnimationFrame(()=>{frame=null;canvases.forEach(draw)});
+}
+const presets={default:[.48,.23],side:[0,0],top:[0,Math.PI/2],back:[Math.PI/2,0]};
+function view(name){
+  if(name)[yaw,pitch]=presets[name];
+  if(name==='default')zoom.value=90;
+  for(const b of all('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===name);
+  refresh();
+}
+for(const b of all('[data-view]'))b.onclick=()=>view(b.dataset.view);
+get('flip').onclick=()=>{yaw+=Math.PI;view()};
+function changeMode(move){
+  moving=move;
+  get('move').setAttribute('aria-pressed',move);get('orbit').setAttribute('aria-pressed',!move);
+  for(const c of canvases)c.style.cursor=move?'move':'grab';
+}
+get('orbit').onclick=()=>changeMode(false);
+get('move').onclick=()=>changeMode(true);
+for(const [side,c] of canvases.entries()){
+  c.onpointerdown=e=>{
+    if(drag||e.button!==0)return;
+    if(active!==side)selectHand(side);
+    c.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,move:moving!==e.shiftKey,pose:current(),yaw,pitch};
+  };
+  c.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId||!c.hasPointerCapture(e.pointerId))return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(drag.move){
+      // Invert the two orthogonal screen rows. Preserve view depth.
+      const mm=1000*(model(side).cuff?65:40)/(Math.min(c.clientWidth,c.clientHeight)*zoom.value);
+      const l=side?1:-1;
+      const delta=[dx*Math.sin(yaw)+dy*Math.sin(pitch)*Math.cos(yaw)*l,-dy*Math.cos(pitch),
+                   dx*Math.cos(yaw)*l-dy*Math.sin(pitch)*Math.sin(yaw)];
+      setPose(drag.pose.map((v,i)=>i<3?clamp(v+mm*delta[i],i):v),drag);
+    }else{
+      yaw=drag.yaw+dx*.012*(side?1:-1);
+      pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,drag.pitch+dy*.012));
+      view();
+    }
+  };
+  c.onlostpointercapture=()=>{drag=null;editGroup=null;refresh()};
+  c.onwheel=e=>{e.preventDefault();zoom.value=zoom.value*Math.exp(-e.deltaY*.002);refresh()};
+}
+function comparePose(on){
+  compare=on;document.body.classList.toggle('compare',on);refresh();
+}
+const before=get('before');
+before.onpointerdown=e=>{before.setPointerCapture(e.pointerId);comparePose(true)};
+before.onlostpointercapture=before.onkeyup=window.onblur=()=>comparePose(false);
+before.onkeydown=e=>{if(e.key===' '||e.key==='Enter')comparePose(true)};
+for(const id of ['mark','zoom','opacity'])get(id).oninput=refresh;
+window.onresize=refresh;
+window.addEventListener('pointerup',refresh);
+statusText();selectHand(active);view('default');
+</script>
+</html>

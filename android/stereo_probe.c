@@ -6,6 +6,7 @@
 #include <recompvr/openxr.h>
 #include "avatar_pose.h"
 #include "grenade_preview.h"
+#include "melee.h"
 #include "sniper_scope.h"
 #include "stereo_backend.h"
 #include "stereo_math.h"
@@ -17,6 +18,7 @@
 #include "recomp_pad.h"
 #include "xbox_memory_layout.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -47,6 +49,8 @@ static _Thread_local struct {
     uint32_t body, header;
     /* Camera-space hand bone with Touch aimed straight ahead. */
     XrMatrix4x4f hand_hold[TSFP_AVATAR_HANDS];
+    XrVector3f palm[TSFP_AVATAR_HANDS]; /* local to the sided hand bone */
+    XrVector3f index_offset[TSFP_AVATAR_HANDS];
     unsigned hand_hold_valid;
     int hand_holds_loaded;
     /* The last camera-space move of each posed hand, for shots fired
@@ -100,10 +104,9 @@ static _Thread_local struct {
 enum { TSFP_ENTITY_PLANES = 0x2b4, TSFP_OWN_CAMERA = 0x40000000 };
 static _Thread_local struct {
     uint32_t model[TSFP_AVATAR_HANDS];  /* by actor hand slot */
-    unsigned drawn_slots, pistol_poses, mounted_hands;
+    unsigned drawn_slots, mounted_hands;
     XrVector3f mount_body_offset[TSFP_AVATAR_HANDS];
     XrMatrix4x4f correction[TSFP_AVATAR_HANDS];
-    XrMatrix4x4f pistol_root[TSFP_AVATAR_HANDS];
 } held;
 static _Thread_local uint32_t object_cull_avatar[1 + TSFP_AVATAR_HANDS];
 static const uint8_t *entity_from_handle(const tsfp_guest_vm *vm, uint32_t handle, uint32_t bytes);
@@ -402,6 +405,8 @@ static int identify_body_rig(const tsfp_guest_vm *vm)
     if (kept.body != avatar.body || kept.header != avatar.header) {
         kept.body = avatar.body;
         kept.header = avatar.header;
+        memset(kept.palm, 0, sizeof kept.palm);
+        memset(kept.index_offset, 0, sizeof kept.index_offset);
         memset(kept.hand_move_entity, 0, sizeof kept.hand_move_entity);
         memset(kept.shots, 0, sizeof kept.shots);
         memset(kept.particle_weapons, 0, sizeof kept.particle_weapons);
@@ -568,6 +573,10 @@ static void orient_body_rig(void)
         const TsfpAvatarArm arm = avatar.rig[TSFP_AVATAR_LEFT];
         avatar.rig[TSFP_AVATAR_LEFT] = avatar.rig[TSFP_AVATAR_RIGHT];
         avatar.rig[TSFP_AVATAR_RIGHT] = arm;
+    }
+    for (unsigned hand = 0; hand < TSFP_AVATAR_HANDS; ++hand) {
+        kept.palm[hand] = tsfp_avatar_palm(avatar.body_nodes, &avatar.rig[hand]);
+        kept.index_offset[hand] = tsfp_avatar_index_offset(avatar.body_nodes, &avatar.rig[hand]);
     }
     static int reported = -1;
     if (reported != swap) {
@@ -988,7 +997,19 @@ static int tracked_weapon_target(uint32_t id, unsigned hand, int story_scene, Xr
     XrPosef_Invert(&camera_from_local, &anchor);
     XrPosef_TransformVector3f(&wrist, &camera_from_local, &pose.position);
     XrQuaternionf_Multiply(&aim, &pose.orientation, &camera_from_local.orientation);
-    return tsfp_weapon_target(id, hand, story_scene, wrist, aim, target);
+    /* Scope cameras and culled bodies lack a draw palette. Reconstruct
+     * the same hand from the last sided rig and the current controller. */
+    XrVector3f palm = wrist;
+    if (kept.hand_hold_valid & (1u << hand)) {
+        XrVector3f local, offset;
+        XrMatrix4x4f_TransformVector3f(&local, &kept.hand_hold[hand], &kept.palm[hand]);
+        XrQuaternionf_RotateVector3f(&offset, &aim, &local);
+        XrVector3f_Add(&palm, &wrist, &offset);
+        XrMatrix4x4f_TransformVector3f(&local, &kept.hand_hold[hand], &kept.index_offset[hand]);
+        XrQuaternionf_RotateVector3f(&offset, &aim, &local);
+        palm = tsfp_weapon_fit(id, palm, aim, offset);
+    }
+    return tsfp_weapon_target(id, story_scene, palm, aim, target);
 }
 
 static int weapon_target(const tsfp_guest_vm *vm, uint32_t id, unsigned hand,
@@ -1006,14 +1027,16 @@ static int weapon_target(const tsfp_guest_vm *vm, uint32_t id, unsigned hand,
         *body_offset = (XrVector3f){0};
         return profile->mount != TSFP_WEAPON_CUFF && tracked_weapon_target(id, hand, story_scene, target);
     }
-    if (id == TSFP_WEAPON_KRUGER && (held.pistol_poses & (1u << hand))) {
-        tsfp_kruger_target(&held.pistol_root[hand], target);
-        return 1;
-    }
-    const XrVector3f wrist = posed_wrist(hand);
     if (profile->mount == TSFP_WEAPON_CUFF)
-        return tsfp_weapon_cuff_target(profile, wrist, &avatar.posed[hand][TSFP_ARM_FOREARM], hand, target);
-    return tsfp_weapon_target(id, hand, story_scene, wrist, avatar.camera_aim[hand], target);
+        return tsfp_weapon_cuff_target(profile, posed_wrist(hand), &avatar.posed[hand][TSFP_ARM_FOREARM],
+                                       hand, target);
+    XrVector3f palm;
+    XrMatrix4x4f_TransformVector3f(&palm, &avatar.posed[hand][TSFP_ARM_HAND], &kept.palm[hand]);
+    const XrMatrix4x4f rotation = linear_part(&avatar.posed[hand][TSFP_ARM_HAND]);
+    XrVector3f offset;
+    XrMatrix4x4f_TransformVector3f(&offset, &rotation, &kept.index_offset[hand]);
+    palm = tsfp_weapon_fit(id, palm, avatar.camera_aim[hand], offset);
+    return tsfp_weapon_target(id, story_scene, palm, avatar.camera_aim[hand], target);
 }
 
 static int weapon_node_pose(const tsfp_guest_vm *vm, uint32_t header, unsigned nodes, unsigned matrices,
@@ -1581,6 +1604,209 @@ static int read_camera_view(const tsfp_guest_vm *vm, const uint8_t *player, XrMa
     if (!source)
         return 0;
     memcpy(view, source, sizeof *view);
+    return 1;
+}
+
+/* The XR sampler publishes a single contact per swing. Consume the edge on
+ * the next simulation tick and retain the victim for the animation's hit
+ * window. Never hold this lock across a guest call. */
+typedef struct {
+    TsfpSwing swing;
+    uint32_t owner, record, model, id, victim;
+    unsigned hand;
+    XrTime contact;
+    int issued;
+} TsfpMeleeHand;
+
+static pthread_mutex_t melee_lock = PTHREAD_MUTEX_INITIALIZER;
+static TsfpMeleeHand melee[TSFP_AVATAR_HANDS];
+static uint32_t melee_player;
+
+static const uint8_t *melee_owner(tsfp_guest_vm *vm, uint32_t *address)
+{
+    xbox_GetGuestVirtualMemory(vm);
+    *address = guest_word(vm, 0x007B0C7Cu);
+    const uint8_t *player = local_player(vm, *address);
+    return player && word(player + 0x114u) == 2u ? player : NULL;
+}
+
+static uint32_t melee_contact(const tsfp_guest_vm *vm, const uint8_t *player,
+                              TsfpMeleeSegment from, TsfpMeleeSegment to)
+{
+    /* Same roster, body and upper point as the US game's 1BD020 loop.
+     * This is only a geometric prefilter. The game still authorizes hits. */
+    const unsigned count = guest_word(vm, 0x0074C37Cu);
+    XrMatrix4x4f view, world;
+    if (!count || count > 32 || !read_camera_view(vm, player, &view))
+        return 0;
+    XrMatrix4x4f_Invert(&world, &view);
+    from = tsfp_melee_world(&world, from);
+    to = tsfp_melee_world(&world, to);
+    float nearest = .27f; /* approximate body radius plus the held object */
+    uint32_t victim = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const uint32_t actor = guest_word(vm, 0x007A3580u + 4u * i);
+        const uint32_t entity = actor ? guest_word(vm, actor) : 0;
+        if (!entity || entity == word(player + 0x14u))
+            continue;
+        const uint8_t *body = vm->resolve(vm->host, entity, 0x1d0u, 0);
+        const uint8_t *point = vm->resolve(vm->host, actor + 0xbb4u, sizeof(XrVector3f), 0);
+        if (!body || !point || word(body + 0x7cu) != actor)
+            continue;
+        XrVector3f base, upper;
+        float health;
+        memcpy(&health, body + 0x1ccu, sizeof health);
+        memcpy(&base, body + 0x64u, sizeof base);
+        memcpy(&upper, point, sizeof upper);
+        if (!(health > 0.f) || !tsfp_grenade_vector_valid(base) || !tsfp_grenade_vector_valid(upper) ||
+            tsfp_melee_distance(upper, to.grip) > 3.f)
+            continue;
+        const float distance = tsfp_melee_contact(from, to, base, upper);
+        if (distance < nearest) {
+            nearest = distance;
+            victim = entity;
+        }
+    }
+    return victim;
+}
+
+int tsfp_stereo_melee_update(XrTime time, unsigned tracked)
+{
+    tsfp_guest_vm vm;
+    uint32_t address = 0;
+    const uint8_t *player = time ? melee_owner(&vm, &address) : NULL;
+    const uint8_t *main = player ? player + TSFP_PLAYER_MAIN_HAND : NULL;
+    const int has_main = main && word(main + TSFP_HAND_WEAPON_ID) != UINT32_MAX &&
+        word(main + TSFP_HAND_VIEW_ENTITY);
+    int bat = 0;
+    pthread_mutex_lock(&melee_lock);
+    melee_player = player ? address : 0;
+    for (unsigned slot = 0; slot < TSFP_AVATAR_HANDS; ++slot) {
+        TsfpMeleeHand *m = &melee[slot];
+        const uint8_t *state = player ? player + player_hand_state[slot] : NULL;
+        const uint32_t id = state ? word(state + TSFP_HAND_WEAPON_ID) : UINT32_MAX;
+        const unsigned hand = tsfp_weapon_hand(slot, has_main);
+        const int is_bat = id == TSFP_WEAPON_BASEBALL_BAT;
+        if (is_bat && hand == TSFP_AVATAR_RIGHT)
+            bat = 1;
+        XrMatrix4x4f pose;
+        if (!state || !tsfp_melee_weapon(id) || !(tracked & (1u << hand)) ||
+            !word(state + TSFP_HAND_VIEW_ENTITY) || !tracked_weapon_target(id, hand, story_weapon_scene(&vm), &pose)) {
+            *m = (TsfpMeleeHand){0};
+            continue;
+        }
+        const uint32_t record = address + player_hand_state[slot];
+        const uint32_t owner = word(player + 0x14u), model = word(state + TSFP_HAND_VIEW_ENTITY);
+        if (m->record != record || m->owner != owner || m->id != id || m->hand != hand ||
+            m->model != model || time <= m->swing.time || time - m->swing.time > TSFP_SWING_MAX_GAP_NS)
+            *m = (TsfpMeleeHand){.owner = owner, .record = record, .id = id, .model = model, .hand = hand};
+        if (time - m->contact > (m->issued ? TSFP_SWING_HIT_WINDOW_NS : TSFP_SWING_EDGE_NS))
+            m->victim = 0;
+        const TsfpMeleeSegment to = tsfp_melee_segment(id, &pose);
+        TsfpMeleeSegment from;
+        if (!tsfp_swing_step(&m->swing, time, to, is_bat, &from))
+            continue;
+        const uint32_t victim = melee_contact(&vm, player, from, to);
+        if (victim) {
+            m->victim = victim;
+            m->issued = 0;
+            m->contact = time;
+            m->swing.spent = 1;
+            m->swing.rearm = time + TSFP_SWING_COOLDOWN_NS;
+        }
+    }
+    pthread_mutex_unlock(&melee_lock);
+    return bat;
+}
+
+/* Match the actual guest hand record, including
+ * the off slot that some single weapons use on the right controller. */
+static int melee_slot(const uint8_t *player, uint32_t address, uint32_t record)
+{
+    if (!player)
+        return -1;
+    for (unsigned slot = 0; slot < TSFP_AVATAR_HANDS; ++slot)
+        if (record == address + player_hand_state[slot])
+            return (int)slot;
+    return -1;
+}
+
+static int current_contact(const TsfpMeleeHand *m, const uint8_t *player, unsigned slot)
+{
+    const uint8_t *state = player + player_hand_state[slot];
+    return m->victim && m->owner == word(player + 0x14u) &&
+        m->id == word(state + TSFP_HAND_WEAPON_ID) && m->model == word(state + TSFP_HAND_VIEW_ENTITY);
+}
+
+uint32_t tsfp_stereo_melee_pressed(uint32_t record, int primary, uint32_t buttons)
+{
+    tsfp_guest_vm vm;
+    uint32_t address;
+    const uint8_t *player = melee_owner(&vm, &address);
+    const int slot = melee_slot(player, address, record);
+    if (slot < 0 || !tsfp_xr_geometry_enabled())
+        return buttons;
+    pthread_mutex_lock(&melee_lock);
+    if (address == melee_player) {
+        TsfpMeleeHand *m = &melee[slot];
+        const int bat = word(player + player_hand_state[slot] + TSFP_HAND_WEAPON_ID) == TSFP_WEAPON_BASEBALL_BAT;
+        /* Only the guest's single-action test sees this edge. Mask a held
+         * or remapped bat button even during a weapon or tracking change. */
+        const uint32_t binding = word(player + (primary ? 0x18u : 0x4cu));
+        if (bat)
+            buttons &= ~binding;
+        if (primary == bat && !m->issued && current_contact(m, player, slot)) {
+            buttons |= binding;
+            m->issued = 1;
+        }
+    }
+    pthread_mutex_unlock(&melee_lock);
+    return buttons;
+}
+
+int tsfp_stereo_melee_target(uint32_t record, uint32_t entity, uint32_t point, void (*hit)(void))
+{
+    tsfp_guest_vm vm;
+    uint32_t address;
+    const uint8_t *player = melee_owner(&vm, &address);
+    const int slot = melee_slot(player, address, record);
+    if (slot < 0 || !tsfp_xr_geometry_enabled()) {
+        hit();
+        return 1;
+    }
+    const uint32_t id = word(player + player_hand_state[slot] + TSFP_HAND_WEAPON_ID);
+    if (id == UINT32_MAX)
+        return 0;
+    if (!tsfp_melee_weapon(id)) {
+        hit();
+        return 1;
+    }
+    pthread_mutex_lock(&melee_lock);
+    const TsfpMeleeHand *m = &melee[slot];
+    const int matches = address == melee_player && m->issued && m->victim == entity &&
+        current_contact(m, player, slot);
+    pthread_mutex_unlock(&melee_lock);
+    if (!matches)
+        return 0;
+
+    /* 1B81B0 tests the forward hemisphere and traces from player+B4
+     * along player+C0. Direct both checks at the contacted actor for this
+     * call only. Leave range, occlusion, damage, hit flags and timing intact. */
+    XrVector3f origin, target, direction, saved;
+    const void *src = vm.resolve(vm.host, point, sizeof target, 0);
+    void *aim = vm.resolve(vm.host, address + 0xc0u, sizeof saved, 1);
+    if (!src || !aim)
+        return 0;
+    memcpy(&target, src, sizeof target);
+    memcpy(&origin, player + 0xb4u, sizeof origin);
+    XrVector3f_Sub(&direction, &target, &origin);
+    if (!tsfp_grenade_vector_valid(direction) || !(XrVector3f_Length(&direction) > .001f))
+        return 0;
+    XrVector3f_Normalize(&direction);
+    memcpy(&saved, aim, sizeof saved);
+    memcpy(aim, &direction, sizeof direction);
+    hit();
+    memcpy(aim, &saved, sizeof saved);
     return 1;
 }
 
@@ -2488,13 +2714,6 @@ int tsfp_stereo_model_begin(uint32_t instance, uint32_t node, uint32_t view)
         if (avatar.view_weapon[slot] &&
             (wrist_matches ? tsfp_weapon_profile(avatar.weapon_id[slot]) || view_arms_supported(&vm) :
                              tsfp_xr_touch_tracked(hand))) {
-            if (wrist_matches && avatar.weapon_id[slot] == TSFP_WEAPON_KRUGER && palette &&
-                !(held.pistol_poses & (1u << hand))) {
-                XrMatrix4x4f root;
-                memcpy(&root, palette, sizeof root);
-                XrMatrix4x4f_Multiply(&held.pistol_root[hand], &held.correction[hand], &root);
-                held.pistol_poses |= 1u << hand;
-            }
             avatar.role = TSFP_MODEL_HIDDEN;
         } else {
             avatar.role = hand == TSFP_AVATAR_LEFT ? TSFP_MODEL_LEFT_HELD : TSFP_MODEL_RIGHT_HELD;
